@@ -158,7 +158,7 @@ void PackManager::checkForUpdateFrom(const std::string& uid, const std::string& 
                 valijson::Validator validator;
                 JsonSchemaAdapter jAdapter(j);
                 if (!validator.validate(_versionSchema, jAdapter, nullptr)) {
-                    throw std::runtime_error("Json validation failed");
+                    throw std::runtime_error("JSON validation failed");
                 }
 
                 Version current = Version(version);
@@ -190,8 +190,12 @@ void PackManager::checkForUpdateFrom(const std::string& uid, const std::string& 
                     break;
                 }
                 if (!hasUpdate) printf("Already up to date!\n");
+            } catch (const std::exception& ex) {
+                printf("Invalid JSON versions %s: %s\n",
+                    sanitize_print(url).c_str(),
+                    sanitize_print(ex.what()).c_str());
             } catch (...) {
-                printf("Invalid json versions %s\n", sanitize_print(url).c_str());
+                printf("Invalid JSON versions %s\n", sanitize_print(url).c_str());
             }
         } else {
             printf("Could not fetch %s\n", sanitize_print(url).c_str());
