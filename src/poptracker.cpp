@@ -918,11 +918,12 @@ bool PopTracker::start()
             printf("Invalid update information\n");
             return;
         }
-        auto info = Pack::Find(uid, version, sha256);
-        if (!info.path.empty()) {
+        if (!Pack::Find(uid, version, sha256).path.empty()) {
+            printf("Pack update available, but is already installed!\n");
             return; // update is already installed
         }
-        std::string msg = "A pack update to version " + version + " is available.\nDownload from " + url + " ?";
+        printf("Pack update available!\n");
+        const std::string msg = "A pack update to version " + version + " is available.\nDownload from " + url + " ?";
         if (Dlg::MsgBox("PopTracker", msg,
                 Dlg::Buttons::YesNo, Dlg::Icon::Question) == Dlg::Result::Yes) {
             const auto& installDir = getPackInstallDir();
@@ -1495,9 +1496,7 @@ bool PopTracker::loadTracker(const fs::path& pack, const std::string& variant, b
     _autosaveTimer = std::chrono::steady_clock::now();
 
     // check for updates
-    _packManager->checkForUpdate(_pack, [](const std::string&, const std::string&, const std::string&, const std::string&) {
-        printf("Pack update available!\n");
-    });
+    _packManager->checkForUpdate(_pack); // result handled in PackManager::on*
 
     return res;
 }
