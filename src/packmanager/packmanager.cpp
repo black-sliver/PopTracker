@@ -38,7 +38,7 @@ void PackManager::updateRepository(const std::string& url, std::function<void(bo
                     valijson::Validator validator;
                     JsonSchemaAdapter jAdapter(j);
                     if (!validator.validate(_packsSchema, jAdapter, nullptr)) {
-                        throw std::runtime_error("Json validation failed");
+                        throw std::runtime_error("JSON validation failed");
                     }
                     int n = 0;
                     for (auto& pair: j.items()) {
@@ -46,8 +46,12 @@ void PackManager::updateRepository(const std::string& url, std::function<void(bo
                         n++;
                     }
                     printf("Added %d packs from %s\n", n, url.c_str());
+                } catch (const std::exception& ex) {
+                    printf("Invalid JSON from pack repository %s: %s\n",
+                        sanitize_print(url).c_str(),
+                        sanitize_print(ex.what()).c_str());
                 } catch (...) {
-                    printf("Invalid json from pack repository %s\n", url.c_str());
+                    printf("Invalid JSON from pack repository %s\n", sanitize_print(url).c_str());
                 }
             }
             last++;
