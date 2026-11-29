@@ -154,57 +154,62 @@ void PackManager::checkForUpdateFromURL(const std::string& uid, const std::strin
         const update_available_callback& cb, const no_update_available_callback& ncb)
 {
     GetCached(url, [this, uid, version, url, cb, ncb](const bool ok, const std::string& data) {
-        bool hasUpdate = false;
         if (ok) {
-            try {
-                auto j = json::parse(data);
-                valijson::Validator validator;
-                JsonSchemaAdapter jAdapter(j);
-                if (!validator.validate(_versionSchema, jAdapter, nullptr)) {
-                    throw std::runtime_error("JSON validation failed");
-                }
-
-                Version current = Version(version);
-
-                for (auto& section: j["versions"]) {
-                    if (!section["download_url"].is_string())
-                        continue; // skip "null"
-                    std::string v = section["package_version"].get<std::string>();
-                    if (v.empty())
-                        continue; // skip bad version names
-                    auto ignoreIt = _ignoredSHA256.find(uid);
-                    if (ignoreIt != _ignoredSHA256.end() &&
-                            ignoreIt->second.count(section["sha256"].get<std::string>())) {
-                        break;
-                    }
-                    Version check = Version(v);
-                    if (check > current) {
-                        hasUpdate = true;
-                        onUpdateAvailable.emit(this,
-                                uid, v,
-                                section["download_url"].get<std::string>(),
-                                section["sha256"].get<std::string>());
-                        if (cb) {
-                            cb(uid, v,
-                               section["download_url"].get<std::string>(),
-                               section["sha256"].get<std::string>());
-                        }
-                    }
-                    break;
-                }
-                if (!hasUpdate) printf("Already up to date!\n");
-            } catch (const std::exception& ex) {
-                printf("Invalid JSON versions %s: %s\n",
-                    sanitize_print(url).c_str(),
-                    sanitize_print(ex.what()).c_str());
-            } catch (...) {
-                printf("Invalid JSON versions %s\n", sanitize_print(url).c_str());
-            }
+            checkForUpdateFromJSON(uid, version, data, cb, ncb);
         } else {
             printf("Could not fetch %s\n", sanitize_print(url).c_str());
+            if (ncb)
+                ncb(uid);
         }
-        if (!hasUpdate && ncb) ncb(uid);
     });
+}
+
+void PackManager::checkForUpdateFromJSON(const std::string& uid, const std::string& version, const std::string& data,
+        const update_available_callback& cb, const no_update_available_callback& ncb, const std::string& url)
+{
+    try {
+        auto j = json::parse(data);
+        valijson::Validator validator;
+        JsonSchemaAdapter jAdapter(j);
+        if (!validator.validate(_versionSchema, jAdapter, nullptr)) {
+            throw std::runtime_error("JSON validation failed");
+        }
+
+        const auto current = Version(version);
+
+        for (auto& section: j["versions"]) {
+            if (!section["download_url"].is_string())
+                continue; // skip "null"
+            auto v = section["package_version"].get<std::string>();
+            if (v.empty())
+                continue; // skip bad version names
+            auto ignoreIt = _ignoredSHA256.find(uid);
+            if (ignoreIt != _ignoredSHA256.end() && ignoreIt->second.count(section["sha256"].get<std::string>()))
+                break;
+            if (Version(v) > current) {
+                onUpdateAvailable.emit(this,
+                        uid, v,
+                        section["download_url"].get<std::string>(),
+                        section["sha256"].get<std::string>());
+                if (cb) {
+                    cb(uid, v,
+                       section["download_url"].get<std::string>(),
+                       section["sha256"].get<std::string>());
+                }
+                return; // done
+            }
+            break; // supposed to be sorted, so we can break after the first
+        }
+        printf("Already up to date!\n");
+    } catch (const std::exception& ex) {
+        printf("Invalid JSON versions %s: %s\n",
+            sanitize_print(url).c_str(),
+            sanitize_print(ex.what()).c_str());
+    } catch (...) {
+        printf("Invalid JSON versions %s\n", sanitize_print(url).c_str());
+    }
+    if (ncb)
+        ncb(uid);
 }
 
 void PackManager::askConfirmation(const std::string& message, const std::function<void(bool)>& cb) const

@@ -30,6 +30,8 @@ test_common_src = common_src + embed_lib_src + files(
     'http/test_http_cache.cpp',
     'jsonutil/test_commasplit.cpp',
     'lib/test_lua.cpp',
+    'packmanager/test_callbacks.cpp',
+    'packmanager/test_signals.cpp',
     'ui/test_item_render.cpp',
     'ui/test_packimagefuture.cpp',
     'ui/test_trackerview_makeitem.cpp',

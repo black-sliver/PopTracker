@@ -13,7 +13,7 @@
 #include "../http/httpcache.h"
 
 
-class PackManager final : HTTPCache {
+class PackManager : HTTPCache {
     typedef nlohmann::json json;
     typedef valijson::adapters::NlohmannJsonAdapter JsonSchemaAdapter;
 public:
@@ -61,10 +61,13 @@ public:
     Signal<const std::string&, const fs::path&, const std::string&> onUpdateComplete;
     Signal<const std::string&, const std::string&> onUpdateFailed;
 
+protected:
+    void checkForUpdateFromURL(const std::string& uid, const std::string& version, const std::string& url, const update_available_callback& cb, const no_update_available_callback& ncb);
+    void checkForUpdateFromJSON(const std::string& uid, const std::string& version, const std::string& data, const update_available_callback& cb, const no_update_available_callback& ncb, const std::string& url = "");
+
 private:
     void updateRepository(const std::string& url, const std::function<void(bool)>& cb, bool alreadyModified=false);
     void updateRepositories(const std::function<void(bool)>& cb);
-    void checkForUpdateFromURL(const std::string& uid, const std::string& version, const std::string& url, const update_available_callback& cb, const no_update_available_callback& ncb);
     void askConfirmation(const std::string& message, const std::function<void(bool)>& cb) const;
     void loadConf();
     void saveConf() const;
