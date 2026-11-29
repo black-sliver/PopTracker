@@ -1,8 +1,10 @@
 #include "packmanager.h"
-#include "../core/util.h"
+#include <valijson/schema_parser.hpp>
+#include <valijson/validator.hpp>
 #include "../core/fileutil.h"
-#include "../core/version.h"
 #include "../core/sha256.h"
+#include "../core/util.h"
+#include "../core/version.h"
 
 
 #ifndef O_CLOEXEC
@@ -20,13 +22,10 @@ PackManager::PackManager(asio::io_service *asio, const fs::path& workdir, const 
     loadConf();
 }
 
-PackManager::~PackManager()
+void PackManager::updateRepository(const std::string& url, const std::function<void(bool)>& cb,
+        const bool alreadyModified)
 {
-}
-
-void PackManager::updateRepository(const std::string& url, std::function<void(bool)> cb, bool alreadyModified)
-{
-    GetCached(url, [this, url, cb, alreadyModified](bool ok, std::string data)
+    GetCached(url, [this, url, cb, alreadyModified](const bool ok, const std::string& data)
     {
         // complete handler (success or fail)
         auto last = _repositories.find(url);
@@ -54,26 +53,26 @@ void PackManager::updateRepository(const std::string& url, std::function<void(bo
                     printf("Invalid JSON from pack repository %s\n", sanitize_print(url).c_str());
                 }
             }
-            last++;
+            ++last;
         }
         while (last != _repositories.end() && last->second) // download only once
-            last++;
+            ++last;
         if (last == _repositories.end()) {
             cb(ok || alreadyModified); // all done
         } else {
-            std::string nextURL = last->first;
+            const std::string& nextURL = last->first;
             updateRepository(nextURL, cb, ok || alreadyModified);
         }
     });
 }
 
-void PackManager::updateRepositories(std::function<void(bool)> cb)
+void PackManager::updateRepositories(const std::function<void(bool)>& cb)
 {
     auto first = _repositories.begin();
     while (first != _repositories.end() && first->second) // download only once
-        first++;
+        ++first;
     if (first != _repositories.end()) {
-        auto firstURL = first->first;
+        const std::string& firstURL = first->first;
         updateRepository(firstURL, cb);
     } else {
         cb(false);
@@ -81,7 +80,7 @@ void PackManager::updateRepositories(std::function<void(bool)> cb)
 }
 
 bool PackManager::checkForUpdate(const std::string& uid, const std::string& version, const std::string& versions_url,
-        update_available_callback cb, no_update_available_callback ncb)
+        const update_available_callback& cb, const no_update_available_callback& ncb)
 {
     if (_tempIgnoredSourceVersion[uid].count(version)) {
         printf("PackManager: Skipping update check for %s %s\n",
@@ -114,7 +113,7 @@ bool PackManager::checkForUpdate(const std::string& uid, const std::string& vers
             if (ncb) ncb(uid);
             return;
         }
-        if (proto != "https" && (proto != "http" || host != "localhost" || (port != "" && port != "80"))) {
+        if (proto != "https" && (proto != "http" || host != "localhost" || (!port.empty() && port != "80"))) {
             printf("Unsupported URL: %s. Please use HTTPS.\n",  sanitize_print(url).c_str());
             if (ncb) ncb(uid);
             return;
@@ -122,7 +121,7 @@ bool PackManager::checkForUpdate(const std::string& uid, const std::string& vers
         // 4. if host is not trusted, ask user
         if (_trustedHosts.find(host) != _trustedHosts.end()) {
             // 5. fetch and check versions.json
-            checkForUpdateFrom(uid, version, url, cb, ncb);
+            checkForUpdateFromURL(uid, version, url, cb, ncb);
         } else if (_untrustedHosts.find(host) == _untrustedHosts.end()) {
             askConfirmation("Load update information from " + host + "?", [this, uid, version, url, host, cb, ncb](bool res){
                 if (res) {
@@ -130,7 +129,7 @@ bool PackManager::checkForUpdate(const std::string& uid, const std::string& vers
                     _conf["trusted_hosts"] = _trustedHosts;
                     saveConf();
                     // 5. fetch and check versions.json
-                    checkForUpdateFrom(uid, version, url, cb, ncb);
+                    checkForUpdateFromURL(uid, version, url, cb, ncb);
                 }
                 else {
                     // don't ask again until restart
@@ -143,7 +142,7 @@ bool PackManager::checkForUpdate(const std::string& uid, const std::string& vers
     return true; // true = process started
 }
 
-void PackManager::getAvailablePacks(std::function<void(const json&)> cb)
+void PackManager::getAvailablePacks(const std::function<void(const json&)>& cb)
 {
     // update repositories
     updateRepositories([this, cb](bool) {
@@ -151,10 +150,10 @@ void PackManager::getAvailablePacks(std::function<void(const json&)> cb)
     });
 }
 
-void PackManager::checkForUpdateFrom(const std::string& uid, const std::string& version, const std::string url,
-        update_available_callback cb, no_update_available_callback ncb)
+void PackManager::checkForUpdateFromURL(const std::string& uid, const std::string& version, const std::string& url,
+        const update_available_callback& cb, const no_update_available_callback& ncb)
 {
-    GetCached(url, [this, uid, version, url, cb, ncb](bool ok, std::string data) {
+    GetCached(url, [this, uid, version, url, cb, ncb](const bool ok, const std::string& data) {
         bool hasUpdate = false;
         if (ok) {
             try {
@@ -208,7 +207,7 @@ void PackManager::checkForUpdateFrom(const std::string& uid, const std::string& 
     });
 }
 
-void PackManager::askConfirmation(const std::string& message, std::function<void(bool)> cb)
+void PackManager::askConfirmation(const std::string& message, const std::function<void(bool)>& cb) const
 {
     if (_confirmationHandler)
         _confirmationHandler(message, cb);
@@ -229,8 +228,8 @@ void PackManager::tempIgnoreSourceVersion(const std::string& uid, const std::str
 }
 
 void PackManager::GetFile(const std::string& url, const fs::path& dest,
-        std::function<void(bool,const std::string&)> cb,
-        std::function<void(int,int)> progress, int followRedirect)
+        const std::function<void(bool,const std::string&)>& cb,
+        const std::function<void(int,int)>& progress, const int followRedirect)
 {
 #ifdef _WIN32
     FILE* f = _wfopen(dest.c_str(), L"wb");
@@ -241,8 +240,8 @@ void PackManager::GetFile(const std::string& url, const fs::path& dest,
     const bool started = HTTP::GetAsync(*_asio, url, _httpDefaultHeaders,
             [=](const int code, const std::string& response, const HTTP::Headers&) {
         fclose(f);
-        if (code == HTTP::REDIRECT && followRedirect>0) {
-            GetFile(response, dest, cb, progress, followRedirect-1);
+        if (code == HTTP::REDIRECT && followRedirect > 0) {
+            GetFile(response, dest, cb, progress, followRedirect - 1);
         } else if (code == HTTP::REDIRECT) {
             cb(false, "Too many redirects");
         } else {
@@ -298,19 +297,20 @@ void PackManager::downloadUpdate(const std::string& url, const fs::path& install
                 }
             }
 
-            Pack *pack = new Pack(path);
-            if (!pack->isValid()) {
-                delete pack;
-                fs::error_code ec;
-                fs::remove(path, ec);
-                onUpdateFailed.emit(this, url, "Not a valid pack");
-                return;
+            std::string newVersion, newUid;
+            fs::path newPath;
+            {
+                const auto pack = std::make_unique<Pack>(path);
+                if (!pack->isValid()) {
+                    fs::error_code ec;
+                    fs::remove(path, ec);
+                    onUpdateFailed.emit(this, url, "Not a valid pack");
+                    return;
+                }
+                newVersion = pack->getVersion();
+                newUid = pack->getUID();
+                newPath = install_dir / sanitize_filename(newUid + "_" + newVersion + ".zip");
             }
-            std::string newVersion = pack->getVersion();
-            std::string newUid = pack->getUID();
-            auto newPath = install_dir / sanitize_filename(newUid + "_" + newVersion + ".zip");
-            delete pack;
-            pack = nullptr;
 
             if (!validate_version.empty() && newVersion != validate_version) {
                 std::string err = "Version mismatch: " + newVersion + " != " + validate_version;
@@ -331,10 +331,10 @@ void PackManager::downloadUpdate(const std::string& url, const fs::path& install
                 onUpdateComplete.emit(this, url, newPath, newUid);
             };
             if (!validate_uid.empty() && newUid != validate_uid) {
-                askConfirmation("UID mismatch, install anyway?", [=](bool res) {
+                askConfirmation("UID mismatch, install anyway?", [=](const bool res) {
                     if (res) install();
                     else {
-                        std::string err = "UID mismatch: " + newUid + " != " + validate_uid;
+                        const std::string err = "UID mismatch: " + newUid + " != " + validate_uid;
                         fs::error_code ec;
                         fs::remove(path, ec);
                         onUpdateFailed.emit(this, url, err);
@@ -394,7 +394,7 @@ void PackManager::loadConf()
     }
 }
 
-void PackManager::saveConf()
+void PackManager::saveConf() const
 {
     writeFile(_confFile, _conf.dump(4) + "\n");
 }
