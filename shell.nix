@@ -26,6 +26,7 @@ pkgs.mkShell {
     pkgs.SDL2_ttf
     pkgs.openssl
     pkgs.meson
+    pkgs.ninja
     libX11
   ];
 
