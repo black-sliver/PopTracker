@@ -218,7 +218,7 @@ public:
         c->set_response_file(f); // if f is not null, output to file
         c->set_progress_handler(std::move(progress));
 
-        c->set_fail_handler([fail,resolver,c](...) {
+        c->set_fail_handler([fail,resolver,c](auto&&...) {
             c->stop();
             if (fail) fail();
             delete resolver;
