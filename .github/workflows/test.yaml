@@ -176,7 +176,7 @@ jobs:
       with:
         nix_path: nixpkgs=channel:nixos-25.05
     - run: |
-        nix-shell --run 'AR=gcc-ar meson setup build && meson compile -v -C build'
+        nix-shell --pure --run 'AR=gcc-ar meson setup build && meson compile -v -C build'
     - name: Store failure logs
       if: failure()
       uses: actions/upload-artifact@v7.0.2
