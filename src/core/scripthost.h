@@ -15,7 +15,6 @@
 #include "../luasandbox/luapackio.h"
 #include "../luasandbox/require.h"
 #include "../uilib/timer.h"
-#include <queue>
 
 
 class ScriptHost;

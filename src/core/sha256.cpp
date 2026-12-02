@@ -1,14 +1,8 @@
 #include "sha256.h"
 #include <string>
-
-#ifdef __EMSCRIPTEN__
-std::string SHA256_File(const fs::path&)
-{
-    return "";
-}
-#else
 #include <stdio.h>
 #include <openssl/evp.h>
+
 
 std::string SHA256_File(const fs::path& file)
 {
@@ -54,4 +48,3 @@ err_alloc:
 err_fopen:
     return res;
 }
-#endif

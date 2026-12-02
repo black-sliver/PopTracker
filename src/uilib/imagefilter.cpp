@@ -3,7 +3,6 @@
 #include <cstdlib>
 #include "colorhelper.h"
 #include "imghelper.h"
-#include <cmath>
 
 namespace Ui {
 

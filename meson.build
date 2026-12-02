@@ -5,9 +5,15 @@
 # `meson compile -C build`
 # For debugging, the recommended config is
 # `meson setup --reconfigure --buildtype debugoptimized -Doptimization=g build`
-# For Emscripten (WASM):
-# `meson setup build/wasm --cross-file emscripten.ini -Dwerror=false -Dauto-lto=false`
-# `meson compile -C build/wasm`
+
+# NOTE: default_options are applied when setting up the project.
+#       Changing them here later does nothing, not even with --reconfigure. Use rm -r instead.
+#       See https://github.com/mesonbuild/meson/issues/2193
+#       Should we consider executable(..., override_options : ['cpp_std=c++1z']) ?
+
+# NOTE: meson may use ccache. To clear ccache, run ccache -C
+
+# NOTE: we actually compile the .c files as cpp, but meson requires us to specify 'c' anyway.
 
 project(
     'PopTracker',
@@ -20,17 +26,31 @@ project(
         'buildtype=release',  # mirror old Makefile behavior: default to release
     ],
     license : 'GPL-3.0-only',
+    # license_files : [  # requires meson_version : '>=1.1.0'
+    #    'LICENSE',
+    #    'PLUGIN LICENSE ADDENDUM.md',
+    #    'asset-licenses.txt',
+    #],
     meson_version : '>=0.60.0',
 )
 
-static_exe = false
-use_boost_filesystem = false
+# TODO: Makefile feature parity:
+# TODO:   build common_src only once (into shared dependency?) when possible
+
+# TODO: New stuff
+# TODO:   -Wshadow, -Wconversion
+# TODO:   ccache in CI?
+# TODO:   -ftrapv in fuzzer?
+# TODO:   switch to meson dist for _full-source.tar.xz?
+# TODO:   use f-strings everywhere
+
+static_exe = false  # TODO: add a build option?
+use_boost_filesystem = false  # TODO: add a build option?
 build_type = get_option('buildtype')
 override_options = []
 cpp_compiler = meson.get_compiler('cpp')
-is_emscripten = host_machine.system() == 'emscripten'
 linker = cpp_compiler.get_linker_id()
-if linker not in ['ld.bfd', 'ld.gold', 'ld64', 'ld.wasm'] and not linker.endswith('.lld')
+if linker not in ['ld.bfd', 'ld.gold', 'ld64'] and not linker.endswith('.lld')
     message('Using unsupported linker: @0@'.format(linker))  # some features may not work
 endif
 
@@ -40,40 +60,37 @@ common_include_dirs = []
 # defines
 
 add_project_arguments('-DASIO_STANDALONE', '-DASIO_HEADER_ONLY', language : ['c', 'cpp'])
-add_project_arguments('-DJSON_HAS_CPP_17', language : ['c', 'cpp'])
-add_project_arguments('-DLUA_CPP', language : ['c', 'cpp'])
+add_project_arguments('-DJSON_HAS_CPP_17', language : ['c', 'cpp'])  # ignore detection. we don't support anything older
+add_project_arguments('-DLUA_CPP', language : ['c', 'cpp'])  # we compile lua as cpp instead of c
 
 # strip dead code
 
 add_project_arguments('-ffunction-sections', '-fdata-sections', language: ['c', 'cpp'])
-if not is_emscripten
-    add_project_link_arguments(
-        cpp_compiler.get_supported_link_arguments('-Wl,-dead_strip', '-Wl,--gc-sections'),
-        language : ['c', 'cpp'],
-    )
-endif
+add_project_link_arguments(
+    cpp_compiler.get_supported_link_arguments('-Wl,-dead_strip', '-Wl,--gc-sections'),
+    language : ['c', 'cpp'],
+)
 
 # hardening
 
-if not is_emscripten
-    add_project_arguments(
-        '-fno-common',
-        '-fstack-protector-strong',
-        '-fpic',
-        '-fPIE',
-        language : ['c', 'cpp'],
-    )
-    add_project_arguments(
-        cpp_compiler.get_supported_arguments('-fstack-clash-protection'),
-        language: ['c', 'cpp'],
-    )
-    add_project_link_arguments(
-        '-fstack-protector-strong',
-        language : ['c', 'cpp'],
-    )
-endif
+add_project_arguments(
+    '-fno-common',
+    '-fstack-protector-strong',
+    '-fpic',
+    '-fPIE',
+    language : ['c', 'cpp'],
+)
+add_project_arguments(
+    cpp_compiler.get_supported_arguments('-fstack-clash-protection'),
+    language: ['c', 'cpp'],
+)
+add_project_link_arguments(
+    '-fstack-protector-strong',
+    language : ['c', 'cpp'],
+)
 
 # disable some warnings to allow -Werror
+# TODO: fix those warnings if possible
 
 add_project_arguments(
     '-Wno-unused-function',
@@ -83,18 +100,17 @@ add_project_arguments(
     '-Wno-shift-count-overflow',
     language : 'cpp',
 )
-if not is_emscripten
-    add_project_link_arguments(
-        '-Wno-stringop-overflow',  # false positives with GCC in lua and fmt
-        '-Wno-odr',  # unsure if ODR violations are real or not
-        '-Wno-lto-type-mismatch',  # as above
-        language : ['c', 'cpp'],
-    )
-endif
+add_project_link_arguments(
+    '-Wno-stringop-overflow',  # false positives with GCC in lua and fmt
+    '-Wno-odr',  # unsure if ODR violations are real or not
+    '-Wno-lto-type-mismatch',  # as above
+    language : ['c', 'cpp'],
+)
 
 # optimizations
 
 if build_type == 'debug' or build_type == 'debugoptimized'
+    # improve debugging experience
     add_project_arguments(
         '-fno-omit-frame-pointer',
         '-DLUA_USE_APICHECK',
@@ -106,40 +122,49 @@ if build_type == 'debug' or build_type == 'debugoptimized'
         language : ['c', 'cpp'],
     )
 else
+    # remove debug-only code and symbols
     override_options += ['b_ndebug=true', 'strip=true']
 endif
 
 if build_type == 'release'
+    # force -O2 for release builds, matching old Makefile
     optimization_level = '2'
     override_options += ['optimization=2']
 else
+    # otherwise use default from build type or options
     optimization_level = get_option('optimization')
 endif
 
 if build_type != 'debug'
+    # performance-concious build type
     if get_option('auto-lto')
         override_options += ['b_lto=true']
+        # It looks like b_lto=true does not add optimization level to the linker, so we do it ourselves.
+        # FIXME: are we missing a setup option or is this a bug?
         if optimization_level in ['1', '2', '3', 'g', 's', 'z']
             add_project_link_arguments('-O' + optimization_level, language : ['c', 'cpp'])
         endif
     endif
 endif
 
-# figure out the base version a.b.c and the extra
+# figure out the base version a.b.c and the extra, which is either empty, -something or +something
 
 version_full = meson.project_version()
 version_parts_dash = version_full.split('-')
 version_parts_plus = version_full.split('+')
 assert(version_parts_dash.length() < 3 and version_parts_plus.length() < 3, 'Expected at most 1 - and 1 + in version')
 if version_parts_dash.length() == 1 and version_parts_plus.length() == 1
+    # version has neither - nor +
     version_no_extra = version_full
     version_extra = ''
     version_prerelease_flag = '0'
 elif version_parts_plus.length() == 1 or version_parts_plus[0].startswith(version_parts_dash[0])
+    # version has - after numbers
     version_no_extra = version_parts_dash[0]
     version_extra = '-' + version_parts_dash[1]
-    version_prerelease_flag = '1'
+    version_prerelease_flag = '1'  # semver does not have -post1
 elif version_parts_dash.length() == 1 or version_parts_dash[0].startswith(version_parts_plus[0])
+    # version has + after numbers
     version_no_extra = version_parts_plus[0]
     version_extra = '+' + version_parts_plus[1]
     version_prerelease_flag = '0'
@@ -163,9 +188,11 @@ versions_h = configure_file(
     configuration : version_data,
     install : false,
 )
-common_include_dirs += [include_directories('.')]
+common_include_dirs += [include_directories('.')]  # why does this work?!
+# vcs_tag can not be in version.h because generation would run in parallel to compilation
+# TODO: set VCS_TAS to an empty string when clean and HEAD is a release tag
 version_cpp = vcs_tag(input : 'src/version.cpp.in', output : 'version.cpp', fallback : 'dev')
-common_src += [version_cpp]
+common_src += [version_cpp]  # TODO: only add to main_exe_src?
 
 # platform and architecture specific configuration
 
@@ -178,7 +205,7 @@ if host_machine.system() == 'windows'
         '-Wl,--nxcompat',
         language: ['c', 'cpp'],
     )
-    static_exe = true
+    static_exe = true  # TODO: only if undefined (not set via option)?
     if meson.version().version_compare('>=1.3.0')
         if not cpp_compiler.has_define('_WIN32')
             message('Using wrong compiler for win32? _WIN32 is undefined.')
@@ -190,6 +217,8 @@ elif host_machine.system() == 'darwin'
     deplyment_target = get_option('macos-deplyment-target')
     message(f'Using macosx-version-min=@deplyment_target@')
     if get_option('werror')
+        # NOTE: Linking with mismatching macosx-version-min (from brew) generates a linker warning, so we have to turn
+        #       off Meson's werror and manually add -Werror to just the compiler (not the linker).
         message(f'Disabling werror for linker')
         override_options += ['werror=false']
         add_project_arguments(f'-Werror', language : ['c', 'cpp'])
@@ -197,22 +226,15 @@ elif host_machine.system() == 'darwin'
     add_project_arguments(f'-mmacosx-version-min=@deplyment_target@', language : ['c', 'cpp'])
     add_project_link_arguments(
         f'-mmacosx-version-min=@deplyment_target@',
-        '-v',
+        '-v', # show linker command line for debugging
         language : ['c', 'cpp']
     )
     if deplyment_target.version_compare('<10.15')
-        use_boost_filesystem = true
+        use_boost_filesystem = true  # TODO: only if undefined (not set via option)?
     endif
-elif is_emscripten
-    em_port_flags = [
-        '-sUSE_SDL=2',
-        '-sUSE_SDL_IMAGE=2',
-        '-sSDL2_IMAGE_FORMATS=["png","jpg"]',
-        '-sUSE_SDL_TTF=2',
-        '-sUSE_ZLIB=1',
-    ]
-    add_project_arguments(em_port_flags, language : ['c', 'cpp'])
-    add_project_link_arguments(em_port_flags, language : ['c', 'cpp'])
+
+    # Use `brew link --overwrite openssl@...` to use a specific OpenSSL version.
+    # This replaces the explicit -I and -L we passed in the old Makefile.
 endif
 
 if static_exe
@@ -228,57 +250,66 @@ endif
 # source files
 
 subdir('src')  # populates common_src
+
+# get definition of in-tree-defined dependencies (lua_dep, sltbench_dep),
+# lib sources that are compiled as part of the exe (embed_lib_src)
+# and add libs to common_include_dirs
+
 subdir('lib')
 
 # system dependencies
 
-if is_emscripten
-    common_deps = [lua_dep]
-else
-    zlib_dep = dependency('zlib', static : static_exe)
-    ssl_dep = dependency('openssl', static : static_exe)
+zlib_dep = dependency('zlib', static : static_exe)
+ssl_dep = dependency('openssl', static : static_exe)
 
-    sdl_dep = dependency('sdl2', static : static_exe, required : false)
-    if not sdl_dep.found()
-        sdl_dep = []
-        if host_machine.system() == 'windows'
-            sdl_dep += [
-                cpp_compiler.find_library('mingw32'),
-                cpp_compiler.find_library('SDL2main'),
-            ]
-        endif
-        sdl_dep += [cpp_compiler.find_library('SDL2', required : true)]
-    endif
-
-    sdl_ttf_dep = dependency('SDL2_ttf', static : static_exe, required : false)
-    if not sdl_ttf_dep.found()
-        sdl_ttf_dep = [cpp_compiler.find_library('SDL2_ttf', required : true)]
-        if host_machine.system() == 'windows'
-            sdl_ttf_dep += [cpp_compiler.find_library('rpcrt4')]
-        endif
-    endif
-
-    sdl_image_dep = dependency('SDL2_image', static : static_exe, required : false)
-    if not sdl_image_dep.found()
-        sdl_image_dep = [cpp_compiler.find_library('SDL2_image', required : true)]
-        if static_exe
-            sdl_image_dep += [
-                cpp_compiler.find_library('webpdemux'),
-                cpp_compiler.find_library('webp'),
-            ]
-        endif
-    endif
-
-    thread_dep = dependency('threads')
-
-    common_deps = [lua_dep, zlib_dep, ssl_dep, sdl_dep, sdl_ttf_dep, sdl_image_dep, thread_dep]
-
+sdl_dep = dependency('sdl2', static : static_exe, required : false)
+if not sdl_dep.found()
+    # TODO: use wrap/subproject if not found via pkg-config (or just always use wrap)?
+    sdl_dep = []
     if host_machine.system() == 'windows'
-        wsock_dep = cpp_compiler.find_library('wsock32', required : true)
-        ws2_dep = cpp_compiler.find_library('ws2_32', required : true)
-        crypt_dep = cpp_compiler.find_library('crypt32', required : true)
-        common_deps += [wsock_dep, ws2_dep, crypt_dep]
+        sdl_dep += [
+            cpp_compiler.find_library('mingw32'),
+            cpp_compiler.find_library('SDL2main'),
+        ]
     endif
+    sdl_dep += [cpp_compiler.find_library('SDL2', required : true)]
+endif
+
+sdl_ttf_dep = dependency('SDL2_ttf', static : static_exe, required : false)
+if not sdl_ttf_dep.found()
+    # TODO: use wrap/subproject if not found via pkg-config (or just always use wrap)?
+    sdl_ttf_dep = [cpp_compiler.find_library('SDL2_ttf', required : true)]
+    if host_machine.system() == 'windows'
+        sdl_ttf_dep += [cpp_compiler.find_library('rpcrt4')]  # only required on Windows
+    endif
+endif
+
+sdl_image_dep = dependency('SDL2_image', static : static_exe, required : false)
+if not sdl_image_dep.found()
+    # TODO: use wrap/subproject if not found via pkg-config (or just always use wrap)?
+    # NOTE: default SDL2_image links webp, but webp libdir might be different for static builds
+    sdl_image_dep = [cpp_compiler.find_library('SDL2_image', required : true)]
+    if static_exe
+        sdl_image_dep += [
+            cpp_compiler.find_library('webpdemux'),
+            cpp_compiler.find_library('webp'),
+        ]
+    endif
+endif
+
+thread_dep = dependency('threads')
+
+# dependency groups
+
+common_deps = [lua_dep, zlib_dep, ssl_dep, sdl_dep, sdl_ttf_dep, sdl_image_dep, thread_dep]
+
+# platform-specific dependencies
+
+if host_machine.system() == 'windows'
+    wsock_dep = cpp_compiler.find_library('wsock32', required : true)
+    ws2_dep = cpp_compiler.find_library('ws2_32', required : true)
+    crypt_dep = cpp_compiler.find_library('crypt32', required : true)
+    common_deps += [wsock_dep, ws2_dep, crypt_dep]
 endif
 
 # main executable
@@ -295,17 +326,6 @@ main_exe_include_dirs = common_include_dirs
 
 main_exe_link_args = []
 
-if is_emscripten
-    main_exe_link_args += [
-        '-sALLOW_MEMORY_GROWTH=1',
-        '-sEXPORTED_RUNTIME_METHODS=["ccall","FS"]',
-        '-lembind',
-        '-lwebsocket.js',
-        '-lidbfs.js',
-        '--preload-file', meson.current_source_dir() / 'assets@/assets',
-    ]
-endif
-
 if host_machine.system() == 'windows'
     windows = import('windows')
 
@@ -313,7 +333,7 @@ if host_machine.system() == 'windows'
         input : 'win32/exe.manifest.template.xml',
         output : 'poptracker.exe.manifest',
         configuration :  configuration_data({
-            'VERSION' : version_no_extra + '.0',
+            'VERSION' : version_no_extra + '.0',  # Windows wants #.#.#.# format
             'NAME' : main_exe_name,
             'DESCRIPTION' : main_exe_description,
         }),
@@ -325,7 +345,7 @@ if host_machine.system() == 'windows'
         app_rc_args = ['-DMANIFEST_PATH="@0@"'.format(main_exe_manifest) ]
     endif
     main_exe_res = windows.compile_resources(
-        files('src/app.rc'),
+        files('src/app.rc'),  # TODO: move to /win32/
         args : app_rc_args,
         depend_files : files(
             'src/version.h.in',
@@ -352,15 +372,23 @@ main_exe = executable(
 
 orig_data_dir = get_option('datadir')
 if orig_data_dir.endswith('/share') or orig_data_dir == 'share'
+    # assume datadir is shared/unix-like and append app name
     data_dir = orig_data_dir / 'poptracker'
+    # in which case we also want to install the hires icon
+    # NOTE: we copy for now to avoid breaking custom install scripts; TODO: make it a symlink in the future
     install_data(files('assets/icon512.png'), rename : ['poptracker.png'], install_dir : orig_data_dir / 'icons')
-    if host_machine.system() not in ['darwin', 'windows', 'emscripten']
+    # and a the .desktop file if it's not a platform we know doesn't support them
+    if host_machine.system() not in ['darwin', 'windows']
         install_data(files('linux/poptracker.desktop'), install_dir : orig_data_dir / 'applications')
     endif
 else
+    # otherwise assume we package the app in a portable way
     data_dir = orig_data_dir
 endif
 
+# on macos, we currently have 2 different data folders, because assets needs to be next to the binary
+# note that we don't use meson install for macos yes, so resources_dir = data_dir
+# TODO: allow everything in resources_dir on macos, similar to /share/poptracker on Linux?
 resources_dir = data_dir
 
 install_data('LICENSE', install_dir : data_dir)
@@ -374,58 +402,68 @@ install_subdir('key', install_dir : resources_dir)
 install_emptydir(data_dir / 'packs')
 
 # run
+# run with `meson compile -C build run`
+# This is for running from terminal, not from IDE.
+# For IDE, configure the run options (i.e. working dir) for the main_exe (poptracker).
 
-if not is_emscripten
-    run_target(
-        'run',
-        command : [files('scripts/run.sh'), main_exe],
-    )
+run_target(
+    'run',
+    command : [files('scripts/run.sh'), main_exe],  # TODO: .bat or .ps1 if we ever support MSVC
+)
 
-    # benchmarks
-    subdir('bench')
+# benchmarks
+# run with `meson test --benchmark -v -C build`
 
-    # tests
-    subdir('test')
+subdir('bench')
 
-    test(
-        'version',
-        main_exe,
-        args : '--version',
-        workdir : meson.current_source_dir() + '/..',
-    )
+# tests
+# run with `meson test -C build`
 
-    test(
-        'list-packs',
-        main_exe,
-        args : '--list-packs',
-        workdir : meson.current_source_dir() + '/..',
-    )
+subdir('test')  # unit tests
 
-    if host_machine.system() == 'windows'
-        powershell = find_program('powershell', required : false)
-        if powershell.found()
-            if meson.version().version_compare('>=1.4.0')
-                main_exe_path = main_exe.full_path()
-            else
-                main_exe_path = 'poptracker.exe'
-            endif
-            test(
-                'VersionInfo',
-                powershell,
-                args : [
-                    '-NoLogo',
-                    '-NoProfile',
-                    '-Command',
-                    f'(Get-Item -Path "@main_exe_path@").VersionInfo | Format-List -Force',
-                ],
-                depends : main_exe,
-                timeout : 60,
-            )
+test(
+    'version',  # this tests being able to run the built binary
+    main_exe,
+    args : '--version',  # TODO: check that output matches the project version
+    workdir : meson.current_source_dir() + '/..',
+    # verbose : true,  # always print the version; requires meson >= 0.62. Do this once we drop Ubuntu 22.04.
+)
+
+test(
+    'list-packs',  # this tests http
+    main_exe,
+    args : '--list-packs',
+    workdir : meson.current_source_dir() + '/..',
+)
+
+if host_machine.system() == 'windows'
+    # try to print VersionInfo
+    # TODO: check that output matches the expected version
+    powershell = find_program('powershell', required : false)  # only for test
+    if powershell.found()
+        if meson.version().version_compare('>=1.4.0')
+            main_exe_path = main_exe.full_path()
+        else
+            main_exe_path = 'poptracker.exe'  # assume running from build dir
         endif
+        test(
+            'VersionInfo',
+            powershell,
+            args : [
+                '-NoLogo',
+                '-NoProfile',
+                '-Command',
+                f'(Get-Item -Path "@main_exe_path@").VersionInfo | Format-List -Force',
+            ],
+            # verbose : true,  # always print the version; requires meson >= 0.62. Do this once we drop Ubuntu 22.04.
+            depends : main_exe,
+            timeout : 60,  # somehow that one has been hanging in CI
+        )
     endif
 endif
 
 # update cacert
+# run with `meson compile -C build update-cacert` or run the script directly
 
 run_target(
     'update-cacert',
@@ -433,16 +471,17 @@ run_target(
 )
 
 # docs
+# doc/commandline.txt can be generated by running main_exe --help and swapping out the printed exe name
+# run with `meson compile -C build commandline` or run the script directly
 
-if not is_emscripten
-    run_target(
-        'commandline',
-        command : [files('scripts/update-commandline.sh'), main_exe],
-        depends : main_exe,
-    )
-endif
+run_target(
+    'commandline',
+    command : [files('scripts/update-commandline.sh'), main_exe],
+    depends : main_exe,
+)
 
 # packaging
+# run with `meson compile -C build package` or run the script directly
 
 if host_machine.system() == 'windows'
     run_target(
@@ -463,7 +502,7 @@ elif host_machine.system() == 'darwin'
         'package',
         command : [files('macosx/package.sh'), '@BUILD_ROOT@'],
     )
-elif not is_emscripten
+else
     run_target(
         'package',
         command : [files('linux/package.sh'), '@BUILD_ROOT@'],

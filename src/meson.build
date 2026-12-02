@@ -1,21 +1,9 @@
-if not is_emscripten
-    common_src += files(
-        'appupdater/appupdater.cpp',
-        'http/httpcache.cpp',
-        'luaconnector/connection.cpp',
-        'luaconnector/luaconnector.cpp',
-        'luaconnector/server.cpp',
-        'packmanager/packmanager.cpp',
-        'uat/uatclient.cpp',
-        'usb2snes/usb2snes.cpp',
-    )
-endif
-
 common_src += files(
     'poptracker.cpp',
 
     'ap/aptracker.cpp',
     'ap/archipelago.cpp',
+    'appupdater/appupdater.cpp',
     'core/assets.cpp',
     'core/autotracker.cpp',
     'core/baseitem.cpp',
@@ -39,8 +27,14 @@ common_src += files(
     'gh/api/release.cpp',
     'gh/api/releaseasset.cpp',
     'http/http.cpp',
+    'http/httpcache.cpp',
     'http/httputil.cpp',
+    'luaconnector/connection.cpp',
+    'luaconnector/luaconnector.cpp',
+    'luaconnector/server.cpp',
     'luasandbox/luapackio.cpp',
+    'packmanager/packmanager.cpp',
+    'uat/uatclient.cpp',
     'ui/broadcastwindow.cpp',
     'ui/defaulttrackerwindow.cpp',
     'ui/item.cpp',
@@ -69,4 +63,5 @@ common_src += files(
     'uilib/ui.cpp',
     'uilib/widget.cpp',
     'uilib/window.cpp',
+    'usb2snes/usb2snes.cpp',
 )
