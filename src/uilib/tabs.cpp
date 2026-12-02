@@ -1,4 +1,5 @@
 #include "tabs.h"
+#include <cstdlib>
 
 namespace Ui {
 

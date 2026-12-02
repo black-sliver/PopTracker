@@ -31,7 +31,7 @@
 
 #if defined(MACOS) || defined(__FreeBSD__)
 #include <copyfile.h>
-#elif !defined(WIN32)
+#elif !defined(WIN32) && !defined(__EMSCRIPTEN__)
 #include <sys/sendfile.h>
 #endif
 

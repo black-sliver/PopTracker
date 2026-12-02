@@ -24,6 +24,12 @@
 #include <shellapi.h>
 #include <winuser.h>
 #endif
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+static PopTracker* g_popTrackerInstance = nullptr;
+#endif
+
 using nlohmann::json;
 using Ui::Dlg;
 
@@ -421,12 +427,14 @@ PopTracker::PopTracker([[maybe_unused]] int argc, [[maybe_unused]] char** argv, 
         // TODO: set _appPackDir to systemDataDir/packs if appPath/packs does not exist?
     }
 
+#ifndef __EMSCRIPTEN__
     _asio = new asio::io_service();
     HTTP::certFile = asset("cacert.pem").u8string(); // https://curl.se/docs/caextract.html
 
     _packManager = new PackManager(_asio, getConfigPath(APPNAME, "", _isPortable), _httpDefaultHeaders);
     // TODO: move repositories to config?
     _packManager->addRepository("https://raw.githubusercontent.com/black-sliver/PopTracker/packlist/community-packs.json");
+#endif
     // NOTE: signals are connected later to allow gui and non-gui interaction
 
 #ifndef WITHOUT_UPDATE_CHECK
@@ -456,13 +464,22 @@ PopTracker::PopTracker([[maybe_unused]] int argc, [[maybe_unused]] char** argv, 
 #endif
 
     StateManager::setDir(getConfigPath(APPNAME, "saves", _isPortable));
+
+#ifdef __EMSCRIPTEN__
+    g_popTrackerInstance = this;
+#endif
 }
 
 PopTracker::~PopTracker()
 {
+#ifdef __EMSCRIPTEN__
+    if (g_popTrackerInstance == this) g_popTrackerInstance = nullptr;
+#endif
     unloadTracker();
-    delete _packManager;
-    delete _asio;
+    #ifndef __EMSCRIPTEN__
+        delete _packManager;
+        delete _asio;
+    #endif
     _win = nullptr;
     delete _ui;
 }
@@ -909,6 +926,7 @@ bool PopTracker::start()
     }};
 
     // Connect pack manager to GUI
+    #ifndef __EMSCRIPTEN__
     _packManager->setConfirmationHandler([](const std::string& msg, auto cb) {
         cb(Dlg::MsgBox("PopTracker", msg, Dlg::Buttons::YesNo, Dlg::Icon::Question) == Dlg::Result::Yes);
     });
@@ -984,6 +1002,7 @@ bool PopTracker::start()
         }
         loadTracker(file, variant);
     }};
+    #endif
 
     _frameTimer = std::chrono::steady_clock::now();
     _fpsTimer = std::chrono::steady_clock::now();
@@ -992,11 +1011,13 @@ bool PopTracker::start()
 
 bool PopTracker::frame()
 {
+#ifndef __EMSCRIPTEN__
     if (_asio) {
         _asio->poll();
         // when all tasks are done, poll() will stop(). Reset for next request.
         if (_asio->stopped()) _asio->restart();
     }
+#endif
     if (_scriptHost) {
         _scriptHost->onFrame();
         if (_apConnectPending && !_apHostFromArgs.empty() && !_apSlotFromArgs.empty()) {
@@ -1097,6 +1118,7 @@ bool PopTracker::frame()
 bool PopTracker::ListPacks(PackManager::confirmation_callback confirm, bool installable)
 {
     json installablePacks;
+#ifndef __EMSCRIPTEN__
     if (installable) {
         printf("Fetching data...\n");
         bool done = false;
@@ -1112,6 +1134,7 @@ bool PopTracker::ListPacks(PackManager::confirmation_callback confirm, bool inst
 
         printf("\n");
     }
+#endif
 
     printf("Search paths:\n");
     for (const auto& path: Pack::getSearchPaths()) {
@@ -1145,7 +1168,13 @@ bool PopTracker::ListPacks(PackManager::confirmation_callback confirm, bool inst
 }
 
 bool PopTracker::InstallPack(const std::string& uid, PackManager::confirmation_callback confirm)
+
 {
+#ifdef __EMSCRIPTEN__
+    (void)uid;
+    (void)confirm;
+    return false;
+#else
     bool done = false;
     bool res = false;
     if (confirm) _packManager->setConfirmationHandler(confirm);
@@ -1177,6 +1206,7 @@ bool PopTracker::InstallPack(const std::string& uid, PackManager::confirmation_c
         _asio->poll();
     }
     return res;
+#endif
 }
 
 const fs::path& PopTracker::getPackInstallDir() const
@@ -1495,11 +1525,12 @@ bool PopTracker::loadTracker(const fs::path& pack, const std::string& variant, b
     }
 
     _autosaveTimer = std::chrono::steady_clock::now();
-
+#ifndef __EMSCRIPTEN__
     // check for updates
     _packManager->checkForUpdate(_pack, [](const std::string&, const std::string&, const std::string&, const std::string&) {
         printf("Pack update available!\n");
-    });
+        });
+#endif
 
     return res;
 }
@@ -1647,3 +1678,15 @@ bool PopTracker::saveConfig()
     }
     return res;
 }
+
+#ifdef __EMSCRIPTEN__
+extern "C" {
+    EMSCRIPTEN_KEEPALIVE
+        void js_load_pack(const char* path)
+    {
+        if (g_popTrackerInstance && path && *path) {
+            g_popTrackerInstance->scheduleLoadTracker(path, "", true);
+        }
+    }
+}
+#endif

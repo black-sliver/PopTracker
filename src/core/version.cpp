@@ -1,6 +1,7 @@
 #include "version.h"
 #include <algorithm>
 #include <utility>
+#include <cstdlib>
 
 
 Version::Version(const int major, const int minor, const int revision, std::string  extra)

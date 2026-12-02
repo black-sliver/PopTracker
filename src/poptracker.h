@@ -1,6 +1,12 @@
 #ifndef _POPTRACKER_H
 #define _POPTRACKER_H
 
+#ifdef __EMSCRIPTEN__
+#ifndef WITHOUT_UPDATE_CHECK
+#define WITHOUT_UPDATE_CHECK
+#endif
+#endif
+
 #include <version.h>
 #include "app.h"
 #include "uilib/ui.h"
@@ -14,36 +20,45 @@
 #include "core/imagereference.h"
 #include "core/version.h"
 #include "ap/archipelago.h"
+#ifndef __EMSCRIPTEN__
 #include "appupdater/appupdater.hpp"
 #include "packmanager/packmanager.h"
+#else
+#include <functional>
+struct PackManager {
+    using confirmation_callback = std::function<void(const std::string&, std::function<void(bool)>)>;
+};
+#endif
 #include "luasandbox/luapackio.h"
 #include <chrono>
 #include <nlohmann/json.hpp>
 
 class PopTracker final : public App {
 private:
-    Ui::Ui *_ui = nullptr;
-    Ui::DefaultTrackerWindow *_win = nullptr;
-    Ui::BroadcastWindow *_broadcast = nullptr;
-    Ui::SettingsWindow *_settings = nullptr;
+    Ui::Ui* _ui = nullptr;
+    Ui::DefaultTrackerWindow* _win = nullptr;
+    Ui::BroadcastWindow* _broadcast = nullptr;
+    Ui::SettingsWindow* _settings = nullptr;
     nlohmann::json _args;
     nlohmann::json _config;
     nlohmann::json _oldConfig;
     nlohmann::json _colors;
     bool _isPortable = false;
-    
+
     lua_State* _L = nullptr;
-    LuaPackIO *_luaio = nullptr;
-    Tracker *_tracker = nullptr;
-    ScriptHost *_scriptHost = nullptr;
-    Archipelago *_archipelago = nullptr;
-    Pack *_pack = nullptr;
+    LuaPackIO* _luaio = nullptr;
+    Tracker* _tracker = nullptr;
+    ScriptHost* _scriptHost = nullptr;
+    Archipelago* _archipelago = nullptr;
+    Pack* _pack = nullptr;
     ImageReference _imageReference;
     bool _autoTrackerAllDisabled = false;
     std::map<std::string, bool> _autoTrackerDisabled;
-    asio::io_service *_asio = nullptr;
+#ifndef __EMSCRIPTEN__
+    asio::io_service* _asio = nullptr;
+    PackManager* _packManager = nullptr;
+#endif
     std::list<std::string> _httpDefaultHeaders;
-    PackManager *_packManager = nullptr;
 #ifndef WITHOUT_UPDATE_CHECK
     std::unique_ptr<pop::AppUpdater> _appUpdater;
 #endif
@@ -59,7 +74,7 @@ private:
     unsigned _maxFrameTime = 0;
     std::chrono::steady_clock::time_point _fpsTimer;
     std::chrono::steady_clock::time_point _frameTimer;
-    
+
     fs::path _newPack;
     std::string _newVariant;
     bool _newTrackerLoadAutosave = false;
@@ -69,10 +84,9 @@ private:
     bool _apConnectPending = false;
     std::string _apHostFromArgs, _apSlotFromArgs;
 
-    bool loadTracker(const fs::path& pack, const std::string& variant, bool loadAutosave=true);
-    bool scheduleLoadTracker(const fs::path& pack, const std::string& variant, bool loadAutosave=true);
+    bool loadTracker(const fs::path& pack, const std::string& variant, bool loadAutosave = true);
     void unloadTracker();
-    void reloadTracker(bool force=false);
+    void reloadTracker(bool force = false);
     void loadState(const fs::path& filename);
     void showBroadcast();
     void toggleAlwaysOnTop();
@@ -86,13 +100,15 @@ private:
     static void global_wrap(lua_State* L, PopTracker* self);
 
 public:
-    PopTracker(int argc, char** argv, bool cli=false, const json& args=nullptr);
+    PopTracker(int argc, char** argv, bool cli = false, const json& args = nullptr);
     virtual ~PopTracker();
 
     bool ListPacks(PackManager::confirmation_callback confirm = nullptr, bool installable = true);
     bool InstallPack(const std::string& uid, PackManager::confirmation_callback confirm = nullptr);
 
-    static constexpr std::initializer_list<const char*> ALL_DEBUG_FLAGS = {"errors", "fps"};
+    bool scheduleLoadTracker(const fs::path& pack, const std::string& variant, bool loadAutosave = true);
+
+    static constexpr std::initializer_list<const char*> ALL_DEBUG_FLAGS = { "errors", "fps" };
 
     static constexpr const char APPNAME[] = "PopTracker";
     static constexpr const char VERSION_STRING[] = APP_VERSION_STRING;
