@@ -145,6 +145,7 @@ public:
             const auto endpoints = resolver->resolve(host, port, ec);
             if (ec) {
                 std::cout << "HTTP: failed to resolve host: " << ec.message() << "\n";
+                delete resolver;
                 return false;
             }
 
@@ -159,8 +160,7 @@ public:
             bool load_system_certs = true;
             if (!certFile.empty()) {
                 http_debug << "HTTP: loading " << certFile << "\n";
-                asio::error_code ec;
-                ctx.load_verify_file(certFile, ec);
+                ctx.load_verify_file(certFile, ec); // NOLINT(*-unused-return-value) // return value is deprecated
                 if (ec) {
                     std::cout << "HTTP: error loading certs from "
                               << certFile << ": "
@@ -197,7 +197,7 @@ public:
             if (port.empty()) port = "80";
             resolver = new tcp::resolver(io_context);
             asio::error_code ec;
-            auto endpoints = resolver->resolve(host, port, ec);
+            const auto endpoints = resolver->resolve(host, port, ec);
             if (ec) {
                 std::cout << "HTTP: failed to resolve host: " << ec.message() << "\n";
                 delete resolver;
@@ -218,7 +218,7 @@ public:
         c->set_response_file(f); // if f is not null, output to file
         c->set_progress_handler(std::move(progress));
 
-        c->set_fail_handler([fail,resolver,c](...) {
+        c->set_fail_handler([fail,resolver,c](auto&&...) {
             c->stop();
             if (fail) fail();
             delete resolver;

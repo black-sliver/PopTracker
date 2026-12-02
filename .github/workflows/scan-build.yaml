@@ -39,7 +39,7 @@ jobs:
         include:
           - os: ubuntu-latest
             shell: bash
-            llvm-version: 22
+            llvm-version: 23
           # scan-build broken in msys2 mingw-w64-x86_64
           #- os: windows-latest
           #  shell: msys2 {0}
@@ -64,7 +64,7 @@ jobs:
       - name: Install dependencies (msys2)
         if: ${{ startsWith(matrix.os, 'windows') }}
         timeout-minutes: 5
-        uses: msys2/setup-msys2@66cd2cce69caa17b53920067426061ca1de3a884  # v2.32.0
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c  # v2.34.0
         with:
           release: false
           update: false
@@ -98,7 +98,7 @@ jobs:
             ninja -C build scan-build
       - name: Store report
         if: failure()
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: scan-build-reports-${{ matrix.os }}
           path: build/meson-logs/scanbuild

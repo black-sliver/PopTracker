@@ -1,23 +1,19 @@
-#ifndef _PACKMANAGER_PACKMANAGER_H
-#define _PACKMANAGER_PACKMANAGER_H
+#pragma once
 
-
-#include <nlohmann/json.hpp>
-#include <valijson/adapters/nlohmann_json_adapter.hpp>
-#include <valijson/schema.hpp>
-#include <valijson/schema_parser.hpp>
-#include <valijson/validator.hpp>
+#include <functional>
 #include <map>
 #include <string>
-#include <functional>
+#include <nlohmann/json.hpp>
+#include <valijson/schema.hpp>
+#include <valijson/adapters/nlohmann_json_adapter.hpp>
+#include "../core/fs.h"
+#include "../core/pack.h"
+#include "../core/signal.h"
 #include "../http/http.h"
 #include "../http/httpcache.h"
-#include "../core/fs.h"
-#include "../core/signal.h"
-#include "../core/pack.h"
 
 
-class PackManager final : HTTPCache {
+class PackManager : HTTPCache {
     typedef nlohmann::json json;
     typedef valijson::adapters::NlohmannJsonAdapter JsonSchemaAdapter;
 public:
@@ -27,7 +23,6 @@ public:
 
     PackManager(asio::io_service *asio, const fs::path& workdir, const std::list<std::string>& httpDefaultHeaders={});
     PackManager(const PackManager&) = delete;
-    virtual ~PackManager();
 
     bool addRepository(const std::string& url) {
         // only allow https:// for production and http://localhost/ for testing
@@ -39,19 +34,23 @@ public:
         return true;
     }
 
-    bool checkForUpdate(const Pack* pack, update_available_callback cb=nullptr, no_update_available_callback ncb=nullptr) {
-        if (!pack) return false;
+    bool checkForUpdate(const Pack* pack, const update_available_callback& cb=nullptr,
+        const no_update_available_callback& ncb=nullptr)
+    {
+        if (!pack)
+            return false;
         return checkForUpdate(pack->getUID(), pack->getVersion(), pack->getVersionsURL(), cb, ncb);
     }
 
     bool checkForUpdate(const std::string& uid, const std::string& version, const std::string& versions_url,
-                        update_available_callback cb=nullptr, no_update_available_callback ncb=nullptr);
+                        const update_available_callback& cb=nullptr, const no_update_available_callback& ncb=nullptr);
     
-    void setConfirmationHandler(confirmation_callback f) {
-        _confirmationHandler = f;
+    void setConfirmationHandler(confirmation_callback f)
+    {
+        _confirmationHandler = std::move(f);
     }
 
-    void getAvailablePacks(std::function<void(const json&)> cb);
+    void getAvailablePacks(const std::function<void(const json&)>& cb);
     void ignoreUpdateSHA256(const std::string& uid, const std::string& sha256);
     void tempIgnoreSourceVersion(const std::string& uid, const std::string& version);
     void downloadUpdate(const std::string& url, const fs::path& install_dir,
@@ -62,16 +61,19 @@ public:
     Signal<const std::string&, const fs::path&, const std::string&> onUpdateComplete;
     Signal<const std::string&, const std::string&> onUpdateFailed;
 
+protected:
+    void checkForUpdateFromURL(const std::string& uid, const std::string& version, const std::string& url, const update_available_callback& cb, const no_update_available_callback& ncb);
+    void checkForUpdateFromJSON(const std::string& uid, const std::string& version, const std::string& data, const update_available_callback& cb, const no_update_available_callback& ncb, const std::string& url = "");
+
 private:
-    void updateRepository(const std::string& url, std::function<void(bool)> cb, bool alreadyModified=false);
-    void updateRepositories(std::function<void(bool)> cb);
-    void checkForUpdateFrom(const std::string& uid, const std::string& version, const std::string url, update_available_callback cb, no_update_available_callback ncb);
-    void askConfirmation(const std::string& message, std::function<void(bool)> cb);
+    void updateRepository(const std::string& url, const std::function<void(bool)>& cb, bool alreadyModified=false);
+    void updateRepositories(const std::function<void(bool)>& cb);
+    void askConfirmation(const std::string& message, const std::function<void(bool)>& cb) const;
     void loadConf();
-    void saveConf();
+    void saveConf() const;
     void GetFile(const std::string& url, const fs::path& dest,
-            std::function<void(bool,const std::string&)> cb,
-            std::function<void(int,int)> progress, int followRedirect=3);
+            const std::function<void(bool,const std::string&)>& cb,
+            const std::function<void(int,int)>& progress, int followRedirect=3);
 
     fs::path _confFile;
     std::map<std::string, bool> _repositories;
@@ -161,5 +163,3 @@ private:
         "required": [ "versions" ]
     })"_json;
 };
-
-#endif /* _PACKMANAGER_PACKMANAGER_H */

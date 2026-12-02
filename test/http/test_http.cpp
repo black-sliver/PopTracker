@@ -13,3 +13,10 @@ TEST(HTTP, SyncGet200) {
     EXPECT_EQ(code, 200);
     EXPECT_NE(response.find("<html"), string::npos);
 }
+
+TEST(HTTP, SyncGetConnectError) {
+    std::string response;
+    // Hopefully nothing is listening on port 23456
+    const int code = HTTP::Get("http://127.0.0.1:23456", response);
+    EXPECT_EQ(code, -1);
+}

@@ -376,10 +376,10 @@ PopTracker::PopTracker([[maybe_unused]] int argc, [[maybe_unused]] char** argv, 
 
     auto homePopTrackerPath = homePath / "PopTracker";
     _homePackDir = homePopTrackerPath / "packs";
-    _appPackDir = appPath / "packs";
+    auto appPackDir = appPath / "packs";
 
     if (!homePath.empty()) {
-        Pack::addSearchPath(_homePackDir); // default user packs
+        Pack::addSearchPath(_homePackDir); // default (normal) or fall-back (portable) user packs
         if (!_isPortable) {
             // default user overrides
             auto homeUserOverrides = homePopTrackerPath / "user-override";
@@ -404,9 +404,9 @@ PopTracker::PopTracker([[maybe_unused]] int argc, [[maybe_unused]] char** argv, 
     }
 
     if (!appPath.empty() && appPath != "." && appPath != cwdPath) {
-        Pack::addSearchPath(_appPackDir); // system packs
+        Pack::addSearchPath(appPackDir); // portable/system packs
         Pack::addOverrideSearchPath(appPath / "user-override"); // portable/system overrides
-        Assets::addSearchPath(appPath / "assets"); // system assets
+        Assets::addSearchPath(appPath / "assets"); // portable/system assets
     }
 
     if (appPath.filename().u8string() == "bin"
@@ -918,11 +918,12 @@ bool PopTracker::start()
             printf("Invalid update information\n");
             return;
         }
-        auto info = Pack::Find(uid, version, sha256);
-        if (!info.path.empty()) {
+        if (!Pack::Find(uid, version, sha256).path.empty()) {
+            printf("Pack update available, but is already installed!\n");
             return; // update is already installed
         }
-        std::string msg = "A pack update to version " + version + " is available.\nDownload from " + url + " ?";
+        printf("Pack update available!\n");
+        const std::string msg = "A pack update to version " + version + " is available.\nDownload from " + url + " ?";
         if (Dlg::MsgBox("PopTracker", msg,
                 Dlg::Buttons::YesNo, Dlg::Icon::Question) == Dlg::Result::Yes) {
             const auto& installDir = getPackInstallDir();
@@ -1179,11 +1180,9 @@ bool PopTracker::InstallPack(const std::string& uid, PackManager::confirmation_c
     return res;
 }
 
-const fs::path& PopTracker::getPackInstallDir() const
+fs::path PopTracker::getPackInstallDir() const
 {
-    if ((!_isPortable && fs::is_directory(_homePackDir)) || !isWritable(_appPackDir))
-        return _homePackDir;
-    return _appPackDir;
+    return Pack::getDefaultPackDir();
 }
 
 void PopTracker::unloadTracker()
@@ -1497,9 +1496,7 @@ bool PopTracker::loadTracker(const fs::path& pack, const std::string& variant, b
     _autosaveTimer = std::chrono::steady_clock::now();
 
     // check for updates
-    _packManager->checkForUpdate(_pack, [](const std::string&, const std::string&, const std::string&, const std::string&) {
-        printf("Pack update available!\n");
-    });
+    _packManager->checkForUpdate(_pack); // result handled in PackManager::on*
 
     return res;
 }
