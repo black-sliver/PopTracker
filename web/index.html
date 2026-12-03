@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PopTracker Web</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #18181b;
+      color: #e4e4e7;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      background: #27272a;
+      border-bottom: 1px solid #3f3f46;
+      font-size: 14px;
+    }
+    button {
+      background: #3b82f6;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: #2563eb; }
+    #status { color: #a1a1aa; font-size: 13px; margin-left: auto; }
+    #stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    #canvas {
+      display: block;
+      background: #000;
+      max-width: 100%;
+      max-height: 100%;
+    }
+    #drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(59, 130, 246, 0.2);
+      border: 3px dashed #3b82f6;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 600;
+      pointer-events: none;
+      z-index: 10;
+    }
+    #drop-overlay.active { display: flex; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>PopTracker</strong>
+    <button id="load-btn">Load Pack (.zip)</button>
+    <input id="file-input" type="file" accept=".zip" hidden />
+    <span id="status">Initializing...</span>
+  </header>
+
+  <div id="stage">
+    <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+  </div>
+
+  <div id="drop-overlay">Drop PopTracker pack (.zip) to load</div>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const fileInput = document.getElementById('file-input');
+    const dropOverlay = document.getElementById('drop-overlay');
+
+    var Module = {
+      canvas: document.getElementById('canvas'),
+      setStatus(text) {
+        statusEl.textContent = text || 'Ready — drop a .zip pack anywhere';
+      },
+      preRun: [
+        function initPersistentFS() {
+          Module.addRunDependency('idbfs-sync');
+          Module.FS.mount(Module.IDBFS, { autoPersist: true }, '/home/web_user');
+          Module.FS.syncfs(true, (err) => {
+            if (err) console.error('IDBFS load error:', err);
+            try { Module.FS.mkdirTree('/home/web_user/PopTracker/packs'); } catch {}
+            Module.removeRunDependency('idbfs-sync');
+          });
+        }
+      ],
+      onRuntimeInitialized() {
+        statusEl.textContent = 'Ready — drop a .zip pack anywhere';
+      }
+    };
+
+    async function loadPackFile(file) {
+      if (!file || !file.name.toLowerCase().endsWith('.zip')) {
+        statusEl.textContent = 'Please select a .zip PopTracker pack.';
+        return;
+      }
+      statusEl.textContent = `Loading ${file.name}...`;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const dest = `/home/web_user/PopTracker/packs/${file.name}`;
+      Module.FS.mkdirTree('/home/web_user/PopTracker/packs');
+      Module.FS.writeFile(dest, bytes);
+      Module.ccall('js_load_pack', null, ['string'], [dest]);
+      statusEl.textContent = `Loaded ${file.name}`;
+    }
+
+    document.getElementById('load-btn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length) loadPackFile(e.target.files[0]);
+      fileInput.value = '';
+    });
+
+    window.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.add('active');
+    });
+    window.addEventListener('dragleave', (e) => {
+      if (e.relatedTarget === null) dropOverlay.classList.remove('active');
+    });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove('active');
+      if (e.dataTransfer.files.length) loadPackFile(e.dataTransfer.files[0]);
+    });
+  </script>
+  <script async src="poptracker.js"></script>
+</body>
+</html>

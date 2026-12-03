@@ -1,0 +1,101 @@
+name: Sync Build WASM & Deploy Pages
+
+on:
+  push:
+    branches: [webhosted-poptracker]
+  schedule:
+    # Check upstream PopTracker daily at 06:00 UTC
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.sync_upstream.outputs.updated }}
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Sync with upstream black-sliver/PopTracker
+        id: sync_upstream
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/black-sliver/PopTracker.git
+          git fetch upstream master
+
+          BEHIND=$(git rev-list --count HEAD..upstream/master)
+          echo "Upstream commits ahead: $BEHIND"
+
+          if [ "$BEHIND" -gt 0 ]; then
+            git merge upstream/master --no-edit
+            git submodule update --init --recursive
+            git push origin HEAD:webhosted-poptracker
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: sync
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.sync.outputs.updated == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: webhosted-poptracker
+          submodules: recursive
+
+      - name: Install Meson & Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build
+
+      - name: Setup Emscripten
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: latest
+          actions-cache-folder: emsdk-cache
+
+      - name: Configure & Build WASM
+        run: |
+          meson setup build/wasm --cross-file web/emscripten-ci.ini -Dwerror=false -Dauto-lto=false
+          ninja -C build/wasm
+
+      - name: Package site artifact
+        run: |
+          mkdir -p dist
+          cp web/index.html dist/
+          cp build/wasm/poptracker.js build/wasm/poptracker.wasm build/wasm/poptracker.data dist/
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
