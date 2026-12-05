@@ -2,6 +2,9 @@
 build/
 dist/
 
+# exclude web build .ini
+emscripten.ini
+
 # exclude custom cross compile configurations
 /cross_file.txt
 /cross_file.ini
