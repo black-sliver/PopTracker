@@ -5,6 +5,15 @@
 # `meson compile -C build`
 # For debugging, the recommended config is
 # `meson setup --reconfigure --buildtype debugoptimized -Doptimization=g build`
+
+# NOTE: default_options are applied when setting up the project.
+#       Changing them here later does nothing, not even with --reconfigure. Use rm -r instead.
+#       See https://github.com/mesonbuild/meson/issues/2193
+
+# NOTE: meson may use ccache. To clear ccache, run ccache -C
+
+# NOTE: we actually compile the .c files as cpp, but meson requires us to specify 'c' anyway.
+
 # For Emscripten (WASM):
 # `meson setup build/wasm --cross-file emscripten.ini -Dwerror=false -Dauto-lto=false`
 # `ninja -C build/wasm`
@@ -20,8 +29,23 @@ project(
         'buildtype=release',  # mirror old Makefile behavior: default to release
     ],
     license : 'GPL-3.0-only',
+    # license_files : [  # requires meson_version : '>=1.1.0'
+    #    'LICENSE',
+    #    'PLUGIN LICENSE ADDENDUM.md',
+    #    'asset-licenses.txt',
+    # ],
     meson_version : '>=0.60.0',
 )
+
+# TODO: Makefile feature parity:
+# TODO:   build common_src only once (into shared dependency?) when possible
+
+# TODO: New stuff
+# TODO:   -Wshadow, -Wconversion
+# TODO:   ccache in CI?
+# TODO:   -ftrapv in fuzzer?
+# TODO:   switch to meson dist for _full-source.tar.xz?
+# TODO:   use f-strings everywhere
 
 static_exe = false  # TODO: add a build option?
 use_boost_filesystem = false  # TODO: add a build option?
@@ -125,6 +149,8 @@ if build_type != 'debug'
     # performance-concious build type
     if get_option('auto-lto')
         override_options += ['b_lto=true']
+        # It looks like b_lto=true does not add optimization level to the linker, so we do it ourselves.
+        # FIXME: are we missing a setup option or is this a bug?
         if optimization_level in ['1', '2', '3', 'g', 's', 'z']
             add_project_link_arguments('-O' + optimization_level, language : ['c', 'cpp', 'objcpp'])
         endif
@@ -138,14 +164,17 @@ version_parts_dash = version_full.split('-')
 version_parts_plus = version_full.split('+')
 assert(version_parts_dash.length() < 3 and version_parts_plus.length() < 3, 'Expected at most 1 - and 1 + in version')
 if version_parts_dash.length() == 1 and version_parts_plus.length() == 1
+    # version has neither - nor +
     version_no_extra = version_full
     version_extra = ''
     version_prerelease_flag = '0'
 elif version_parts_plus.length() == 1 or version_parts_plus[0].startswith(version_parts_dash[0])
+    # version has - after numbers
     version_no_extra = version_parts_dash[0]
     version_extra = '-' + version_parts_dash[1]
     version_prerelease_flag = '1'
 elif version_parts_dash.length() == 1 or version_parts_dash[0].startswith(version_parts_plus[0])
+    # version has + after numbers
     version_no_extra = version_parts_plus[0]
     version_extra = '+' + version_parts_plus[1]
     version_prerelease_flag = '0'
@@ -170,7 +199,9 @@ versions_h = configure_file(
     install : false,
 )
 common_include_dirs += [include_directories('.')]
+# vcs_tag cannot be in version.h because generation would run in parallel to compilation
 version_cpp = vcs_tag(input : 'src/version.cpp.in', output : 'version.cpp', fallback : 'dev')
+# TODO: set VCS_TAG to an empty string when clean and HEAD is a release tag
 common_src += [version_cpp]
 
 # platform and architecture specific configuration
@@ -191,6 +222,7 @@ if host_machine.system() == 'windows'
         endif
     endif
 elif host_machine.system() == 'darwin'
+    # Use `brew link --overwrite openssl@...` to use a specific OpenSSL version.
     brew_prefix = run_command('brew', '--prefix', check : true).stdout().strip()
     message(f'Using brew prefix: @brew_prefix@')
     deplyment_target = get_option('macos-deplyment-target')
@@ -236,6 +268,9 @@ endif
 
 subdir('src')  # populates common_src
 subdir('lib')
+# get definitions of in-tree dependencies (lua_dep, sltbench_dep),
+# lib sources compiled as part of the executable (embed_lib_src),
+# and add libraries to common_include_dirs.
 
 # system dependencies
 
@@ -245,6 +280,7 @@ else
     zlib_dep = dependency('zlib', static : static_exe)
     ssl_dep = dependency('openssl', static : static_exe)
 
+    # TODO: use wrap/subproject if not found via pkg-config (or just always use wrap)?
     sdl_dep = dependency('sdl2', static : static_exe, required : false)
     if not sdl_dep.found()
         sdl_dep = []
@@ -257,6 +293,7 @@ else
         sdl_dep += [cpp_compiler.find_library('SDL2', required : true)]
     endif
 
+    # TODO: use wrap/subproject if not found via pkg-config (or just always use wrap)?
     sdl_ttf_dep = dependency('SDL2_ttf', static : static_exe, required : false)
     if not sdl_ttf_dep.found()
         sdl_ttf_dep = [cpp_compiler.find_library('SDL2_ttf', required : true)]
@@ -265,10 +302,12 @@ else
         endif
     endif
 
+    # TODO: use wrap/subproject if not found via pkg-config (or just always use wrap)?
     sdl_image_dep = dependency('SDL2_image', static : static_exe, required : false)
     if not sdl_image_dep.found()
         sdl_image_dep = [cpp_compiler.find_library('SDL2_image', required : true)]
         if static_exe
+            # NOTE: default SDL2_image links webp, but webp libdir might differ for static builds.
             sdl_image_dep += [
                 cpp_compiler.find_library('webpdemux'),
                 cpp_compiler.find_library('webp'),
@@ -279,6 +318,8 @@ else
     thread_dep = dependency('threads')
 
     common_deps = [lua_dep, zlib_dep, ssl_dep, sdl_dep, sdl_ttf_dep, sdl_image_dep, thread_dep]
+
+    # platform-specific dependencies
 
     if host_machine.system() == 'windows'
         wsock_dep = cpp_compiler.find_library('wsock32', required : true)
@@ -362,17 +403,25 @@ main_exe = executable(
 
 # data
 
+# on macOS, assets need to be next to the executable, and Meson installation is not used.
+
+# We do not use Meson install for macOS, so resources_dir = data_dir.
+
 orig_data_dir = get_option('datadir')
 if orig_data_dir.endswith('/share') or orig_data_dir == 'share'
+    # assume datadir is shared/unix-like and append app name
     data_dir = orig_data_dir / 'poptracker'
     install_data(files('assets/icon512.png'), rename : ['poptracker.png'], install_dir : orig_data_dir / 'icons')
+    # and the .desktop file if this is a supported non-WASM platform
     if host_machine.system() not in ['darwin', 'windows', 'emscripten']
         install_data(files('linux/poptracker.desktop'), install_dir : orig_data_dir / 'applications')
     endif
 else
+    # otherwise assume we package the app in a portable way
     data_dir = orig_data_dir
 endif
 
+# TODO: allow everything in resources_dir on macOS, similar to /share/poptracker on Linux.
 resources_dir = data_dir
 
 install_data('LICENSE', install_dir : data_dir)
@@ -387,22 +436,30 @@ install_emptydir(data_dir / 'packs')
 
 # run, benchmarks, and tests
 
+# Native-only targets: WASM builds do not use these executable run and test targets.
 if not is_emscripten
+    # run with `meson compile -C build run`
+    # This is for running from a terminal, not from an IDE.
+    # For an IDE, configure the run options to use main_exe (poptracker).
     run_target(
         'run',
         command : [files('scripts/run.sh'), main_exe],
     )
 
+    # run benchmarks with `meson test --benchmark -v -C build`
     subdir('bench')
+
+    # run tests with `meson test -C build`
     subdir('test')
 
     test(
         'version',
         main_exe,
-        args : '--version',
+        args : '--version',  # TODO: check that output matches the project version
         workdir : meson.current_source_dir() + '/..',
     )
 
+    # list-packs exercises HTTP repository handling.
     test(
         'list-packs',
         main_exe,
@@ -411,6 +468,7 @@ if not is_emscripten
     )
 
     if host_machine.system() == 'windows'
+        # try to print VersionInfo
         powershell = find_program('powershell', required : false)
         if powershell.found()
             if meson.version().version_compare('>=1.4.0')
@@ -435,6 +493,7 @@ if not is_emscripten
 endif
 
 # update cacert
+# run with `meson compile -C build update-cacert` or run the script directly
 
 run_target(
     'update-cacert',
@@ -442,6 +501,8 @@ run_target(
 )
 
 # docs
+# doc/commandline.txt can be generated by running main_exe --help and swapping out the printed exe name
+# run with `meson compile -C build commandline` or run the script directly
 
 if not is_emscripten
     run_target(
@@ -452,6 +513,7 @@ if not is_emscripten
 endif
 
 # packaging
+# run with `meson compile -C build package` or run the script directly
 
 if host_machine.system() == 'windows'
     run_target(

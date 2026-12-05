@@ -2,7 +2,7 @@ name: Sync Build WASM & Deploy Pages
 
 on:
   push:
-    branches: [webhosted-poptracker]
+    branches: [web-hosted]
   schedule:
     # Check upstream PopTracker daily at 06:00 UTC
     - cron: '0 6 * * *'
@@ -22,6 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       updated: ${{ steps.sync_upstream.outputs.updated }}
+      candidate: ${{ steps.sync_upstream.outputs.candidate }}
+      conflict: ${{ steps.sync_upstream.outputs.conflict }}
+      conflicts: ${{ steps.sync_upstream.outputs.conflicts }}
+      upstream_sha: ${{ steps.sync_upstream.outputs.upstream_sha }}
     steps:
       - name: Checkout fork
         uses: actions/checkout@v4
@@ -32,35 +36,33 @@ jobs:
       - name: Sync with upstream black-sliver/PopTracker
         id: sync_upstream
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: bash .github/scripts/sync-upstream.sh
+
+      - name: Report merge conflict
+        if: steps.sync_upstream.outputs.conflict == 'true'
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git remote add upstream https://github.com/black-sliver/PopTracker.git
-          git fetch upstream master
-
-          BEHIND=$(git rev-list --count HEAD..upstream/master)
-          echo "Upstream commits ahead: $BEHIND"
-
-          if [ "$BEHIND" -gt 0 ]; then
-            git merge upstream/master --no-edit
-            git submodule update --init --recursive
-            git push origin HEAD:webhosted-poptracker
-            echo "updated=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "updated=false" >> "$GITHUB_OUTPUT"
-          fi
+          echo "## Upstream sync conflict" >> "$GITHUB_STEP_SUMMARY"
+          echo "No candidate was promoted and the current GitHub Pages deployment remains unchanged." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Conflicting files: ${{ steps.sync_upstream.outputs.conflicts }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Upstream commit: ${{ steps.sync_upstream.outputs.upstream_sha }}" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
   build:
     needs: sync
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.sync.outputs.updated == 'true'
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && needs.sync.result == 'success' && needs.sync.outputs.candidate != '') ||
+      (github.event_name == 'schedule' && needs.sync.outputs.updated == 'true')
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout repository candidate
         uses: actions/checkout@v4
         with:
-          ref: webhosted-poptracker
+          ref: ${{ github.event_name == 'push' && github.sha || needs.sync.outputs.candidate }}
           submodules: recursive
+          fetch-depth: 0
 
       - name: Install Meson & Ninja
         run: |
@@ -75,14 +77,31 @@ jobs:
 
       - name: Configure & Build WASM
         run: |
+          set -euo pipefail
+          rm -rf build/wasm
           meson setup build/wasm --cross-file web/emscripten-ci.ini -Dwerror=false -Dauto-lto=false
-          ninja -C build/wasm
+          ninja -C build/wasm -k 0
+
+      - name: Verify WASM artifacts
+        run: |
+          set -euo pipefail
+          test -s build/wasm/poptracker.js
+          test -s build/wasm/poptracker.wasm
+          test -s build/wasm/poptracker.data
 
       - name: Package site artifact
         run: |
+          set -euo pipefail
+          rm -rf dist
           mkdir -p dist
           cp web/index.html dist/
           cp build/wasm/poptracker.js build/wasm/poptracker.wasm build/wasm/poptracker.data dist/
+
+      - name: Promote candidate only after successful build
+        if: needs.sync.outputs.updated == 'true'
+        run: |
+          set -euo pipefail
+          git push origin HEAD:web-hosted
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
@@ -99,3 +118,4 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
