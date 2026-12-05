@@ -1,6 +1,12 @@
 #ifndef _POPTRACKER_H
 #define _POPTRACKER_H
 
+#ifdef __EMSCRIPTEN__
+#ifndef WITHOUT_UPDATE_CHECK
+#define WITHOUT_UPDATE_CHECK
+#endif
+#endif
+
 #include <version.h>
 #include "app.h"
 #include "uilib/ui.h"
@@ -14,8 +20,15 @@
 #include "core/imagereference.h"
 #include "core/version.h"
 #include "ap/archipelago.h"
+#ifndef __EMSCRIPTEN__
 #include "appupdater/appupdater.hpp"
 #include "packmanager/packmanager.h"
+#else
+#include <functional>
+struct PackManager {
+    using confirmation_callback = std::function<void(const std::string&, std::function<void(bool)>)>;
+};
+#endif
 #include "luasandbox/luapackio.h"
 #include <chrono>
 #include <nlohmann/json.hpp>
@@ -41,9 +54,11 @@ private:
     ImageReference _imageReference;
     bool _autoTrackerAllDisabled = false;
     std::map<std::string, bool> _autoTrackerDisabled;
+#ifndef __EMSCRIPTEN__
     asio::io_service *_asio = nullptr;
-    std::list<std::string> _httpDefaultHeaders;
     PackManager *_packManager = nullptr;
+#endif
+    std::list<std::string> _httpDefaultHeaders;
 #ifndef WITHOUT_UPDATE_CHECK
     std::unique_ptr<pop::AppUpdater> _appUpdater;
 #endif
@@ -69,7 +84,6 @@ private:
     std::string _apHostFromArgs, _apSlotFromArgs;
 
     bool loadTracker(const fs::path& pack, const std::string& variant, bool loadAutosave=true);
-    bool scheduleLoadTracker(const fs::path& pack, const std::string& variant, bool loadAutosave=true);
     void unloadTracker();
     void reloadTracker(bool force=false);
     void loadState(const fs::path& filename);
@@ -88,6 +102,7 @@ public:
     PopTracker(int argc, char** argv, bool cli=false, const json& args=nullptr);
     virtual ~PopTracker();
 
+    bool scheduleLoadTracker(const fs::path& pack, const std::string& variant, bool loadAutosave=true);
     bool ListPacks(PackManager::confirmation_callback confirm = nullptr, bool installable = true);
     bool InstallPack(const std::string& uid, PackManager::confirmation_callback confirm = nullptr);
 
