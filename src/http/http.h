@@ -1,5 +1,92 @@
 #pragma once
 
+#ifdef __EMSCRIPTEN__
+
+#include <algorithm>
+#include <cstring>
+#include <functional>
+#include <list>
+#include <map>
+#include <set>
+#include <string>
+
+class HTTP {
+public:
+    struct ci_less {
+        struct lower_compare {
+            bool operator()(const unsigned char& c1, const unsigned char& c2) const {
+                return tolower(c1) < tolower(c2);
+            }
+        };
+        bool operator()(const std::string& s1, const std::string& s2) const {
+            return std::lexicographical_compare(
+                s1.begin(), s1.end(), s2.begin(), s2.end(), lower_compare());
+        }
+    };
+    typedef std::map<std::string, std::string, ci_less> Headers;
+    typedef std::function<void(int code, const std::string&, const Headers&)> response_callback;
+    typedef std::function<void(void)> fail_callback;
+    typedef std::function<void(int received, int total)> progress_callback;
+
+    static std::string certFile;
+    static std::set<std::string> dntTrustedHosts;
+
+    enum {
+        INTERNAL_ERROR = -1,
+        OK = 200,
+        REDIRECT = 302,
+        NOT_MODIFIED = 304
+    };
+
+    static int Get(const std::string&, std::string& response,
+            const std::list<std::string>& = {}, int = 3)
+    {
+        response.clear();
+        return INTERNAL_ERROR;
+    }
+
+    static bool is_uri(const std::string& uri)
+    {
+        std::string proto, host, port, path;
+        return parse_uri(uri, proto, host, port, path);
+    }
+
+    static bool parse_uri(const std::string& uri, std::string& proto, std::string& host, std::string& port, std::string& path)
+    {
+        const auto allowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?#[]@!$&'()*+,;=%";
+        for (const auto c: uri)
+            if (!strchr(allowed, c))
+                return false;
+        const std::string::size_type pos = uri.find("://");
+        if (pos == std::string::npos)
+            return false;
+        proto = uri.substr(0, pos);
+        const std::string::size_type pos2 = uri.find('/', pos+3);
+        const std::string::size_type pos3 = uri.find(':', pos+3);
+        if (pos2 == std::string::npos && pos3 == std::string::npos) {
+            host = uri.substr(pos+3);
+            port = "";
+            path = "";
+        } else if (pos2 < pos3) {
+            host = uri.substr(pos+3, pos2-(pos+3));
+            port = "";
+            path = uri.substr(pos2);
+        } else {
+            host = uri.substr(pos+3, pos3-(pos+3));
+            if (pos2 == std::string::npos) {
+                port = uri.substr(pos3+1);
+                path = "";
+            } else {
+                port = uri.substr(pos3+1, pos2-pos3-1);
+                path = uri.substr(pos2);
+            }
+        }
+        return true;
+    }
+};
+
+#else
+
 #include <asio.hpp>
 #include <cstring>
 #include <functional>
@@ -741,3 +828,4 @@ private:
         asio::ssl::stream<tcp::socket> socket_;
     };
 };
+#endif

@@ -668,8 +668,7 @@ ScriptHost::ThreadContext::ThreadContext(const std::string& name, const std::str
     }
     lua_setglobal(_L, "arg");
 
-    _thread = std::thread(
-        [this, script, name]() {
+    auto worker = [this, script, name]() {
             static constexpr char this_key = 'k';
 
             // hook to be able to check the _stop flag
@@ -730,8 +729,12 @@ ScriptHost::ThreadContext::ThreadContext(const std::string& name, const std::str
                 _state = State::Error;
             }
             printf("Thread Done\n");
-        }
-    );
+    };
+#ifdef __EMSCRIPTEN__
+    worker();
+#else
+    _thread = std::thread(std::move(worker));
+#endif
 }
 
 ScriptHost::ThreadContext::~ThreadContext() {
