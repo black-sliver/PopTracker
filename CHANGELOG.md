@@ -1,5 +1,15 @@
 # PopTracker Changelog
 
+## v0.36.1-rc1
+
+* App Features
+  * Improved error messages in console
+* Fixes
+  * Fix some potential crashes in error handling
+* Other Changes
+  * Add support for OpenSSL 4.x
+  * Update dependencies and certificates
+
 ## v0.36.0
 
 * App Features
