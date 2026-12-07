@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches-ignore:
+    branches-ignore: &filter_branches
       - 'screenshots'
-    paths:
+    paths: &filter_paths
       - '**'
       - '!**.md'
       - '!doc/**'
@@ -13,16 +13,8 @@ on:
       - '!.github/workflows/**'
       - '.github/workflows/test.yaml'
   pull_request:
-    branches-ignore:
-      - 'screenshots'
-    paths:
-      - '**'
-      - '!**.md'
-      - '!doc/**'
-      - '!schema/**'
-      - '!api/lua/definition/**'
-      - '!.github/workflows/**'
-      - '.github/workflows/test.yaml'
+    branches-ignore: *filter_branches
+    paths: *filter_paths
 
 permissions: {}
 
