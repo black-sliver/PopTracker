@@ -37,6 +37,7 @@ jobs:
         timeout-minutes: 5
         with:
           submodules: recursive
+          persist-credentials: false
       - name: Install dependencies (apt)
         timeout-minutes: 5
         run: |
