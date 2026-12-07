@@ -4,15 +4,12 @@ on:
   workflow_dispatch:
   # also test this workflow and build scripts in CI when changed
   push:
-    paths:
+    paths: &filter_paths
       - '.github/workflows/binaries.yaml'
       - 'macosx/*.sh'
       - 'win32/*.sh'
   pull_request:
-    paths:
-      - '.github/workflows/binaries.yaml'
-      - 'macosx/*.sh'
-      - 'win32/*.sh'
+    paths: *filter_paths
 
 concurrency:
   # Cancels pending runs when a PR gets updated. (For push we'd use ref.)
