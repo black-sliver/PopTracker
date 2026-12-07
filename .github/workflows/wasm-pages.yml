@@ -26,6 +26,7 @@ jobs:
       conflict: ${{ steps.sync_upstream.outputs.conflict }}
       conflicts: ${{ steps.sync_upstream.outputs.conflicts }}
       upstream_sha: ${{ steps.sync_upstream.outputs.upstream_sha }}
+      candidate_ref: ${{ steps.publish_candidate.outputs.candidate_ref }}
     steps:
       - name: Checkout fork
         uses: actions/checkout@v4
@@ -38,6 +39,21 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: bash .github/scripts/sync-upstream.sh
+
+      - name: Publish candidate for build
+        id: publish_candidate
+        if: >-
+          steps.sync_upstream.outputs.conflict != 'true' &&
+          steps.sync_upstream.outputs.candidate != '' &&
+          (github.event_name == 'workflow_dispatch' || steps.sync_upstream.outputs.updated == 'true')
+        env:
+          CANDIDATE_SHA: ${{ steps.sync_upstream.outputs.candidate }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate_ref="wasm-candidate-${GITHUB_RUN_ID}"
+          git push --force origin "$CANDIDATE_SHA:refs/heads/$candidate_ref"
+          echo "candidate_ref=$candidate_ref" >> "$GITHUB_OUTPUT"
 
       - name: Report merge conflict
         if: steps.sync_upstream.outputs.conflict == 'true'
@@ -60,7 +76,7 @@ jobs:
       - name: Checkout repository candidate
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'push' && github.sha || needs.sync.outputs.candidate }}
+          ref: ${{ github.event_name == 'push' && github.sha || needs.sync.outputs.candidate_ref }}
           submodules: recursive
           fetch-depth: 0
 
@@ -102,6 +118,12 @@ jobs:
         run: |
           set -euo pipefail
           git push origin HEAD:web-hosted
+
+      - name: Remove temporary candidate branch
+        if: always() && needs.sync.outputs.candidate_ref != ''
+        env:
+          CANDIDATE_REF: ${{ needs.sync.outputs.candidate_ref }}
+        run: git push origin --delete "$CANDIDATE_REF"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
