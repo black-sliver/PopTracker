@@ -20,6 +20,8 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install --only-upgrade -y curl ca-certificates
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: true
       - name: Check for cacert update
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
