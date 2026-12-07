@@ -95,7 +95,7 @@ After pulling, if submodules changed, use `git submodule update --recursive`.
   ```
   pacman -S base-devel coreutils make mingw-w64-x86_64-toolchain mingw64/mingw-w64-x86_64-SDL2 \
   mingw64/mingw-w64-x86_64-SDL2_image mingw64/mingw-w64-x86_64-SDL2_ttf mingw64/mingw-w64-x86_64-freetype \
-  mingw64/mingw-w64-x86_64-openssl p7zip meson jq
+  mingw64/mingw-w64-x86_64-openssl p7zip mingw-w64-x86_64-meson jq
   ```
 
   or see [GitHub workflow](https://github.com/black-sliver/PopTracker/blob/master/.github/workflows/binaries.yaml)
