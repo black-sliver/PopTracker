@@ -31,6 +31,7 @@ jobs:
       - name: Checkout fork
         uses: actions/checkout@v4
         with:
+          token: ${{ secrets.WORKFLOW_SYNC }}
           fetch-depth: 0
           submodules: recursive
 
@@ -76,6 +77,7 @@ jobs:
       - name: Checkout repository candidate
         uses: actions/checkout@v4
         with:
+          token: ${{ secrets.WORKFLOW_SYNC }}
           ref: ${{ github.event_name == 'push' && github.sha || needs.sync.outputs.candidate_ref }}
           submodules: recursive
           fetch-depth: 0
@@ -140,4 +142,3 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
