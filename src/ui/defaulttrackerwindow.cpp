@@ -161,13 +161,30 @@ DefaultTrackerWindow::~DefaultTrackerWindow()
 
 void DefaultTrackerWindow::setTracker(Tracker* tracker)
 {
-    std::string layout = _aspectRatio > 1 ? "tracker_horizontal" : _aspectRatio < 1 ? "tracker_vertical" : "tracker_default";
-    if (tracker && !tracker->hasLayout(layout)) {
-        if (tracker->hasLayout("tracker_default")) layout = "tracker_default";
-        else if (tracker->hasLayout("tracker_horizontal")) layout = "tracker_horizontal";
-        else if (tracker->hasLayout("tracker_vertical")) layout = "tracker_vertical";
+    if (!tracker || !tracker->hasLayout("settings_popup"))
+        _showingSettings = false;
+
+    std::string layout;
+    if (_showingSettings) {
+        layout = "settings_popup";
+    } else {
+        layout = _aspectRatio > 1 ? "tracker_horizontal" : _aspectRatio < 1 ? "tracker_vertical" : "tracker_default";
+        if (tracker && !tracker->hasLayout(layout)) {
+            if (tracker->hasLayout("tracker_default")) layout = "tracker_default";
+            else if (tracker->hasLayout("tracker_horizontal")) layout = "tracker_horizontal";
+            else if (tracker->hasLayout("tracker_vertical")) layout = "tracker_vertical";
+        }
     }
     setTracker(tracker, layout);
+}
+
+void DefaultTrackerWindow::toggleSettings()
+{
+    if (!_view || !_view->getTracker()) return;
+    auto* tracker = _view->getTracker();
+    if (!tracker->hasLayout("settings_popup")) return;
+    _showingSettings = !_showingSettings;
+    setTracker(tracker);
 }
 
 void DefaultTrackerWindow::setTracker(Tracker* tracker, const std::string& layout)

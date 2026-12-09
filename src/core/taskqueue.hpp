@@ -18,6 +18,20 @@ public:
 
     size_t enqueue(std::function<T()>&& func)
     {
+#ifdef __EMSCRIPTEN__
+        _lastTaskNumber++;
+        if (_lastTaskNumber == NO_TASK)
+            _lastTaskNumber++;
+        while (_results.find(_lastTaskNumber) != _results.end()) {
+            _lastTaskNumber++;
+            if (_lastTaskNumber == NO_TASK)
+                _lastTaskNumber++;
+        }
+        const size_t taskNum = _lastTaskNumber;
+        T res = func();
+        _results.emplace(taskNum, std::move(res));
+        return taskNum;
+#else
         std::lock_guard lock(_taskMutex);
         _lastTaskNumber++;
         if (_lastTaskNumber == NO_TASK)
@@ -38,6 +52,7 @@ public:
             _thread = std::thread(&TaskQueue::run, this);
         }
         return _lastTaskNumber;
+#endif
     }
 
     std::optional<T> tryGet(const size_t taskNumber)

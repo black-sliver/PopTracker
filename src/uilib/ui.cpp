@@ -169,7 +169,9 @@ bool Ui::render()
 
     #define FRAME_TIME (1000/_fpsLimit) // TODO: microseconds
     
+#ifndef __EMSCRIPTEN__
     const uint32_t t0 = SDL_GetTicks(); // TODO: microseconds
+#endif
     uint32_t t1;
     
     do {

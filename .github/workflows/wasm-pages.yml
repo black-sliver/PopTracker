@@ -1,0 +1,144 @@
+name: Sync Build WASM & Deploy Pages
+
+on:
+  push:
+    branches: [web-hosted]
+  schedule:
+    # Check upstream PopTracker daily at 06:00 UTC
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.sync_upstream.outputs.updated }}
+      candidate: ${{ steps.sync_upstream.outputs.candidate }}
+      conflict: ${{ steps.sync_upstream.outputs.conflict }}
+      conflicts: ${{ steps.sync_upstream.outputs.conflicts }}
+      upstream_sha: ${{ steps.sync_upstream.outputs.upstream_sha }}
+      candidate_ref: ${{ steps.publish_candidate.outputs.candidate_ref }}
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.WORKFLOW_SYNC }}
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Sync with upstream black-sliver/PopTracker
+        id: sync_upstream
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: bash .github/scripts/sync-upstream.sh
+
+      - name: Publish candidate for build
+        id: publish_candidate
+        if: >-
+          steps.sync_upstream.outputs.conflict != 'true' &&
+          steps.sync_upstream.outputs.candidate != '' &&
+          (github.event_name == 'workflow_dispatch' || steps.sync_upstream.outputs.updated == 'true')
+        env:
+          CANDIDATE_SHA: ${{ steps.sync_upstream.outputs.candidate }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate_ref="wasm-candidate-${GITHUB_RUN_ID}"
+          git push --force origin "$CANDIDATE_SHA:refs/heads/$candidate_ref"
+          echo "candidate_ref=$candidate_ref" >> "$GITHUB_OUTPUT"
+
+      - name: Report merge conflict
+        if: steps.sync_upstream.outputs.conflict == 'true'
+        run: |
+          echo "## Upstream sync conflict" >> "$GITHUB_STEP_SUMMARY"
+          echo "No candidate was promoted and the current GitHub Pages deployment remains unchanged." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Conflicting files: ${{ steps.sync_upstream.outputs.conflicts }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Upstream commit: ${{ steps.sync_upstream.outputs.upstream_sha }}" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+  build:
+    needs: sync
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && needs.sync.result == 'success' && needs.sync.outputs.candidate != '') ||
+      (github.event_name == 'schedule' && needs.sync.outputs.updated == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository candidate
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.WORKFLOW_SYNC }}
+          ref: ${{ github.event_name == 'push' && github.sha || needs.sync.outputs.candidate_ref }}
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install Meson & Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build
+
+      - name: Setup Emscripten
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: latest
+          actions-cache-folder: emsdk-cache
+
+      - name: Configure & Build WASM
+        run: |
+          set -euo pipefail
+          rm -rf build/wasm
+          meson setup build/wasm --cross-file web/emscripten-ci.ini -Dwerror=false -Dauto-lto=false
+          ninja -C build/wasm -k 0
+
+      - name: Verify WASM artifacts
+        run: |
+          set -euo pipefail
+          test -s build/wasm/poptracker.js
+          test -s build/wasm/poptracker.wasm
+          test -s build/wasm/poptracker.data
+
+      - name: Package site artifact
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist
+          cp web/index.html dist/
+          cp build/wasm/poptracker.js build/wasm/poptracker.wasm build/wasm/poptracker.data dist/
+
+      - name: Promote candidate only after successful build
+        if: needs.sync.outputs.updated == 'true'
+        run: |
+          set -euo pipefail
+          git push origin HEAD:web-hosted
+
+      - name: Remove temporary candidate branch
+        if: always() && needs.sync.outputs.candidate_ref != ''
+        env:
+          CANDIDATE_REF: ${{ needs.sync.outputs.candidate_ref }}
+        run: git push origin --delete "$CANDIDATE_REF"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

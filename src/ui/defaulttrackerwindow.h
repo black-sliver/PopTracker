@@ -25,6 +25,7 @@ public:
     virtual void showProgress(const std::string& title, int progress, int max);
     virtual void hideProgress();
     virtual void setAlwaysOnTop(bool alwaysOnTop) override;
+    void toggleSettings();
     
     Signal<const fs::path&, const std::string&> onPackSelected;
     
@@ -52,6 +53,7 @@ protected:
     std::vector<std::string> _autoTrackerSubNames;
     float _aspectRatio = 1;
     std::string _lastHoverItem;
+    bool _showingSettings = false;
 
     virtual void setTracker(Tracker *tracker, const std::string& layout) override;
 
@@ -63,4 +65,3 @@ private:
 } // namespace Ui
 
 #endif /* _UI_DEFAULTTRACKERWINDOW_H */
-
