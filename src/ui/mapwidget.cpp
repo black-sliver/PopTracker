@@ -171,11 +171,12 @@ void MapWidget::connectSignals()
                 if (pos.state == 0 && _hideClearedLocations) continue;
                 if (pos.state == 2 && _hideUnreachableLocations) continue;
 
-                int innerX, innerY, innerW, innerH, borderSize;
+                int innerX, innerY, innerW, innerH;
+                float borderSize;
                 calculateLocationScreenRect(pos, srcRect, dstRect, baseScale,
                     innerX, innerY, innerW, innerH, borderSize);
-                const int outerW = innerW + 2 * borderSize;
-                const int outerH = innerH + 2 * borderSize;
+                const float outerW = innerW + 2 * borderSize;
+                const float outerH = innerH + 2 * borderSize;
 
                 if (x1 >= innerX - borderSize && x1 < innerX - borderSize + outerW &&
                     y1 >= innerY - borderSize && y1 < innerY - borderSize + outerH)
@@ -331,15 +332,16 @@ void MapWidget::render(Renderer renderer, const int offX, const int offY)
                 if (state == 0 && _hideClearedLocations) continue;
                 if (state == 2 && _hideUnreachableLocations) continue;
 
-                int innerX, innerY, innerW, innerH, borderSize;
+                int innerX, innerY, innerW, innerH;
+                float borderSize;
                 calculateLocationScreenRect(pos, srcRect, dstRect, baseScale, innerX, innerY, innerW, innerH, borderSize);
 
                 // Skip locations that are outside the widget area
                 //
-                const int outerW = innerW + 2 * borderSize;
-                const int outerH = innerH + 2 * borderSize;
-                const int outerX = innerX - borderSize;
-                const int outerY = innerY - borderSize;
+                const float outerW = innerW + 2 * borderSize;
+                const float outerH = innerH + 2 * borderSize;
+                const float outerX = innerX - borderSize;
+                const float outerY = innerY - borderSize;
                 if (outerX + outerW < widgetX || outerX > widgetX + widgetW ||
                     outerY + outerH < widgetY || outerY > widgetY + widgetH) {
                     continue;
@@ -510,16 +512,16 @@ void MapWidget::calculateSrcAndDst(const int offX, const int offY, const bool cl
 }
 
 void MapWidget::calculateLocationScreenRect(const Point& pos, const SDL_Rect& srcRect, const SDL_FRect& dstRect,
-    const float baseScale, int& innerX, int& innerY, int& innerW, int& innerH, int& borderSize)
+    const float baseScale, int& innerX, int& innerY, int& innerW, int& innerH, float& borderSize)
 {
     // Location icon size in screen space (fixed size, independent of zoom)
     innerW = static_cast<int>(lround(static_cast<float>(pos.size) / baseScale));
     innerH = static_cast<int>(lround(static_cast<float>(pos.size) / baseScale));
     if (innerW < 1) innerW = 1;
     if (innerH < 1) innerH = 1;
-    borderSize = static_cast<int>(lround(pos.borderThickness / baseScale));
+    borderSize = pos.borderThickness / baseScale;
     if (borderSize < 1 && pos.borderThickness > 0)
-        borderSize = 1;
+        borderSize = 1.0f;
 
     // Calculate screen position based on image position
     const float scale = static_cast<float>(dstRect.w) / static_cast<float>(srcRect.w);

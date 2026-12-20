@@ -77,51 +77,51 @@ static void cycleColors(Widget::Color& topC, Widget::Color& leftC, Widget::Color
     }
 }
 
-void drawRect(Renderer renderer, Position pos, Size size, int borderWidth,
+void drawRect(Renderer renderer, Position pos, Size size, float borderWidth,
         Widget::Color topC, Widget::Color leftC, Widget::Color botC, Widget::Color rightC)
 {
-    SDL_Rect inner = {
-        pos.left, pos.top, size.width, size.height
-    };
-    SDL_Rect outer = {
-        pos.left-borderWidth, pos.top-borderWidth, size.width + 2*borderWidth, size.height + 2*borderWidth
-    };
-    SDL_Rect outerTop = {
-        outer.x, outer.y, outer.w, borderWidth
-    };
-    SDL_Rect outerBot = {
-        outer.x, outer.y + outer.h - borderWidth, outer.w, borderWidth
-    };
-    SDL_Rect outerLeft = {
-        outer.x, outer.y, borderWidth, outer.h
-    };
-    SDL_Rect outerRight = {
-        outer.x + outer.w - borderWidth, outer.y, borderWidth, outer.h
-    };
-
-    bool hasAlpha = topC.a != 0xff || leftC.a != 0xff || botC.a != 0xff || rightC.a != 0xff;
-
     float fx = pos.left;
     float fy = pos.top;
     float fw = size.width;
     float fh = size.height;
 
+    SDL_FRect inner = {
+        fx, fy, fw, fh
+    };
+    SDL_FRect outer = {
+        fx-borderWidth, fy-borderWidth, fw + 2*borderWidth, fh + 2*borderWidth
+    };
+    SDL_FRect outerTop = {
+        outer.x, outer.y, outer.w, borderWidth
+    };
+    SDL_FRect outerBot = {
+        outer.x, outer.y + outer.h - borderWidth, outer.w, borderWidth
+    };
+    SDL_FRect outerLeft = {
+        outer.x, outer.y, borderWidth, outer.h
+    };
+    SDL_FRect outerRight = {
+        outer.x + outer.w - borderWidth, outer.y, borderWidth, outer.h
+    };
+
+    bool hasAlpha = topC.a != 0xff || leftC.a != 0xff || botC.a != 0xff || rightC.a != 0xff;
+
     if (hasAlpha) {
         // we have to draw 4 individual lines for border
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        SDL_RenderFillRect(renderer, &outerTop);
-        SDL_RenderFillRect(renderer, &outerBot);
-        SDL_RenderFillRect(renderer, &outerLeft);
-        SDL_RenderFillRect(renderer, &outerRight);
+        SDL_RenderFillRectF(renderer, &outerTop);
+        SDL_RenderFillRectF(renderer, &outerBot);
+        SDL_RenderFillRectF(renderer, &outerLeft);
+        SDL_RenderFillRectF(renderer, &outerRight);
     } else {
         // border as bigger background rect
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        SDL_RenderFillRect(renderer, &outer);
+        SDL_RenderFillRectF(renderer, &outer);
     }
 
     if (!hasAlpha || (topC == leftC && leftC == botC && botC == rightC)) {
         SDL_SetRenderDrawColor(renderer, botC.r, botC.g, botC.b, botC.a);
-        SDL_RenderFillRect(renderer, &inner);
+        SDL_RenderFillRectF(renderer, &inner);
     } else if (botC == rightC) {
         SDL_Color botRightColor = {botC.r, botC.g, botC.b, botC.a};
         SDL_Vertex botRightVerts[] = {
@@ -181,7 +181,7 @@ void drawRect(Renderer renderer, Position pos, Size size, int borderWidth,
     }
 }
 
-void drawDiamond(Renderer renderer, Position pos, Size size, int borderWidth,
+void drawDiamond(Renderer renderer, Position pos, Size size, float borderWidth,
         Widget::Color tlC, Widget::Color blC, Widget::Color brC, Widget::Color trC)
 {
     bool hasAlpha = tlC.a != 0xff || blC.a != 0xff || brC.a != 0xff || trC.a != 0xff;
@@ -290,7 +290,7 @@ void drawDiamond(Renderer renderer, Position pos, Size size, int borderWidth,
     }
 }
 
-void drawTrapezoid(Renderer renderer, Position pos, Size size, int borderWidth,
+void drawTrapezoid(Renderer renderer, Position pos, Size size, float borderWidth,
         Widget::Color tC, Widget::Color lC, Widget::Color bC, Widget::Color rC,
         Orientation orientation)
 {
@@ -386,7 +386,7 @@ void drawTrapezoid(Renderer renderer, Position pos, Size size, int borderWidth,
     }
 }
 
-void drawTriangle(Renderer renderer, Position pos, Size size, int borderWidth,
+void drawTriangle(Renderer renderer, Position pos, Size size, float borderWidth,
         Widget::Color tC, Widget::Color lC, Widget::Color bC, Widget::Color rC,
         Orientation orientation)
 {
@@ -571,7 +571,7 @@ void drawTriangle(Renderer renderer, Position pos, Size size, int borderWidth,
     }
 }
 
-void drawConcaveKite(Renderer renderer, Position pos, Size size, int borderWidth,
+void drawConcaveKite(Renderer renderer, Position pos, Size size, float borderWidth,
         Widget::Color tC, Widget::Color lC, Widget::Color bC, Widget::Color rC,
         Orientation orientation)
 {
@@ -669,7 +669,7 @@ void drawConcaveKite(Renderer renderer, Position pos, Size size, int borderWidth
 }
 
 void drawRectGlow(Renderer renderer, const Position pos, const Size size, const Widget::Color color,
-        int borderWidth)
+        float borderWidth)
 {
     constexpr int glowSize = 10;
     const auto outerLeft = pos.left - borderWidth;
@@ -741,7 +741,7 @@ void drawRectGlow(Renderer renderer, const Position pos, const Size size, const 
 }
 
 void drawDiamondGlow(Renderer renderer, const Position pos, const Size size, const Widget::Color color,
-        int borderWidth)
+        float borderWidth)
 {
     constexpr float sqrtOf2 = 1.41421356237;
     constexpr int glowSize = 10;
@@ -825,7 +825,7 @@ void drawDiamondGlow(Renderer renderer, const Position pos, const Size size, con
 }
 
 void drawTrapezoidGlow(Renderer renderer, const Position pos, const Size size, const Widget::Color color,
-        Orientation orientation, int borderWidth)
+        Orientation orientation, float borderWidth)
 {
     constexpr int glowSize = 10;
     // this is 6 / (sqrt(37) + 1)
@@ -914,7 +914,7 @@ void drawTrapezoidGlow(Renderer renderer, const Position pos, const Size size, c
 }
 
 void drawTriangleGlow(Renderer renderer, Position pos, Size size, Widget::Color color,
-        Orientation orientation, int borderWidth)
+        Orientation orientation, float borderWidth)
 {
     constexpr int glowSize = 10;
     const float centre = static_cast<float>(pos.left) + static_cast<float>(size.width) / 2;
@@ -999,7 +999,7 @@ void drawTriangleGlow(Renderer renderer, Position pos, Size size, Widget::Color 
 }
 
 void drawConcaveKiteGlow(Renderer renderer, Position pos, Size size, Widget::Color color,
-        Orientation orientation, int borderWidth)
+        Orientation orientation, float borderWidth)
 {
     constexpr int glowSize = 10;
     // this is 1/2 * (3 * sqrt(5) + sqrt(13)) / (sqrt(5) + sqrt(13)),
