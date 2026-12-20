@@ -80,8 +80,8 @@ public:
         int _x = 0; // TODO: point ?
         int _y = 0;
         int _size = -1;
-        int _borderThickness = -1;
-        int _borderStrength = -1;
+        float _borderThickness = -1.0f;
+        float _borderStrength = -1.0f;
         std::list<std::list<std::string> > _visibilityRules;
         std::list<std::list<std::string> > _invisibilityRules;
         Shape _shape = Shape::UNSPECIFIED;
@@ -93,7 +93,7 @@ public:
         int getX() const { return _x; }
         int getY() const { return _y; }
         int getSize(int parent) const { return _size < 1 ? parent : _size; }
-        float getBorderThickness(Shape shape, int parentThickness, int parentStrength) const {
+        float getBorderThickness(Shape shape, float parentThickness, float parentStrength) const {
             if (_borderStrength >= 0) {
                 return _borderStrength * ShapeBorderStrengthCoefficient(shape);
             } else if (_borderThickness >= 0) {
