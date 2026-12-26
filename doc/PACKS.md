@@ -293,7 +293,10 @@ a table representing an enum with the following constants: \
     - `grey`: 0% saturation + 67% brightness
     - `gray`: same as `grey`; since 0.35.4
     - `disable`: same as `grey`
-    - `overlay|path/to/img.png|overlay_filters...`: draw a second image over it; overlay_filters are applied to overlay (since 0.25.6)
+    - `overlay|path/to/img.png|overlay_filters...`: draw a second image over it; overlay_filters are applied to overlay (since 0.25.6); overlay_filters that use arguments must use `:` instead of `|` (since 0.37.0) e.g.
+      ```
+      overlay|image/chest.png|brightness:0.2|greyscale
+      ```
     - `brightness|x`: set image brightness by multiplying all colors with `x` (decimal); since 0.32.2
     - `dim`: same as `brightness|0.5`; since 0.32.2
     - `saturation|x|colorspace`: set saturation to `x`, if colorspace is `bt601` emulate brightness levels, otherwise average r, g, b; since 0.32.2
