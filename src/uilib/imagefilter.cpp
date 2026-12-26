@@ -91,7 +91,24 @@ SDL_Surface* ImageFilter::apply(SDL_Surface *surf) const
                 if (first) {
                     first = false; // skip the first arg (the image)
                 } else {
-                    overlay = ImageFilter(arg).apply(overlay);
+                    std::string tName;
+                    std::vector<std::string> tArgs;
+                    size_t p = arg.find(':');
+                    if (p == std::string::npos) {
+                        tName = arg;
+                    } else {
+                        tName = arg.substr(0,p);
+                        while (true) {
+                            auto q = arg.find(':', p+1);
+                            if (q == std::string::npos) {
+                                tArgs.push_back(arg.substr(p+1));
+                                break;
+                            }
+                            tArgs.push_back(arg.substr(p+1, q-p-1));
+                            p = q;
+                        }
+                    }
+                    overlay = ImageFilter(tName, tArgs).apply(overlay);
                 }
             }
             SDL_BlitSurface(overlay, nullptr, surf, nullptr);
