@@ -265,6 +265,77 @@ TEST(ImageFilterTest, FilteredOverlay) {
     ASSERT_TRUE(data1 != data2 || palette1 != palette2);
 }
 
+TEST(ImageFilterTest, OverlayFilterArguments) {
+    std::string data0;
+    std::string palette0;
+    std::string data1;
+    std::string palette1;
+    std::string data2;
+    std::string palette2;
+    std::string data3;
+    std::string palette3;
+    {
+        SDL_Surface* surf = IMG_Load(asset("closed.png").u8string().c_str());
+        ASSERT_TRUE(surf);
+        std::vector<std::string> args = {getSampleOverlayData(), "saturation"};
+        ImageFilter filter("overlay", args);
+        SDL_Surface* surf1 = filter.apply(surf);
+        data0 = getPixelData(surf);
+        palette0 = getPaletteData(surf);
+        ASSERT_TRUE(surf1);
+        data1 = getPixelData(surf1);
+        palette1 = getPaletteData(surf1);
+        SDL_FreeSurface(surf1);
+        if (surf != surf1) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf1) << "Unexpected copy of surf";
+    }
+    {
+        SDL_Surface* surf = IMG_Load(asset("closed.png").u8string().c_str());
+        ASSERT_TRUE(surf);
+        std::vector<std::string> args = {getSampleOverlayData(), "saturation:0"};
+        ImageFilter filter("overlay", args);
+        SDL_Surface* surf1 = filter.apply(surf);
+        ASSERT_TRUE(surf1);
+        data1 = getPixelData(surf1);
+        palette1 = getPaletteData(surf1);
+        SDL_FreeSurface(surf1);
+        if (surf != surf1) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf1) << "Unexpected copy of surf";
+    }
+    {
+        SDL_Surface* surf = IMG_Load(asset("closed.png").u8string().c_str());
+        ASSERT_TRUE(surf);
+        std::vector<std::string> args = {getSampleOverlayData(), "dim", "greyscale"};
+        ImageFilter filter("overlay", args);
+        SDL_Surface* surf2 = filter.apply(surf);
+        ASSERT_TRUE(surf2);
+        data2 = getPixelData(surf2);
+        palette2 = getPaletteData(surf2);
+        SDL_FreeSurface(surf2);
+        if (surf != surf2) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf2) << "Unexpected copy of surf";
+    }
+    {
+        SDL_Surface* surf = IMG_Load(asset("closed.png").u8string().c_str());
+        ASSERT_TRUE(surf);
+        std::vector<std::string> args = {getSampleOverlayData(), "brightness:0.5", "saturation:0"};
+        ImageFilter filter("overlay", args);
+        SDL_Surface* surf2 = filter.apply(surf);
+        ASSERT_TRUE(surf2);
+        data3 = getPixelData(surf2);
+        palette3 = getPaletteData(surf2);
+        SDL_FreeSurface(surf2);
+        if (surf != surf2) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf2) << "Unexpected copy of surf";
+    }
+    ASSERT_TRUE(data1 != data0 || palette1 != palette0);
+    ASSERT_TRUE(data2 == data3 && palette2 == palette3);
+}
+
 TEST(ImageFilterTest, CompareArgless) {
     EXPECT_EQ(ImageFilter{"test"}, ImageFilter{"test"});
     EXPECT_FALSE(ImageFilter{"test1"} == ImageFilter{"test2"});
