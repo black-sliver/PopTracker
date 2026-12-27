@@ -33,7 +33,7 @@ jobs:
           - os: windows-latest
             shell: msys2 {0}
             extra_meson_args: ''
-            msystem: mingw64
+            msystem: ucrt64
           #- os:  windows-11-arm  # platform detection in Makefile doesn't work currently
           #  shell: msys2 {0}
           #  extra_meson_args: ''
@@ -72,10 +72,10 @@ jobs:
       timeout-minutes: 5
       run: |
         brew install boost || true
-    - name: Install dependencies (msys2, x86_64)
-      if: ${{ startsWith(matrix.os, 'windows') && !endsWith(matrix.os, 'arm')}}
+    - name: Install dependencies (msys2)
+      if: ${{ startsWith(matrix.os, 'windows') }}
       timeout-minutes: 5
-      uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c  # v2.34.0
+      uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e  # v2.35.0
       with:
         msystem: ${{ matrix.msystem }}
         release: false
@@ -84,36 +84,16 @@ jobs:
           base-devel
           coreutils
           make
-          mingw-w64-x86_64-toolchain
-          mingw64/mingw-w64-x86_64-SDL2
-          mingw64/mingw-w64-x86_64-SDL2_image
-          mingw64/mingw-w64-x86_64-SDL2_ttf
-          mingw64/mingw-w64-x86_64-freetype
-          mingw64/mingw-w64-x86_64-openssl
-          mingw64/mingw-w64-x86_64-gtest
-          mingw64/mingw-w64-x86_64-meson
           p7zip
-    - name: Install dependencies (msys2, arm)
-      if: ${{ startsWith(matrix.os, 'windows') && endsWith(matrix.os, 'arm')}}
-      timeout-minutes: 5
-      uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c  # v2.34.0
-      with:
-        msystem: ${{ matrix.msystem }}
-        update: true  # NOTE: usually not needed and faster without, disable again at some point
-        install: >-
-          base-devel
-          coreutils
-          make
-          mingw-w64-clang-aarch64-toolchain
-          clangarm64/mingw-w64-clang-aarch64-gcc-compat
-          clangarm64/mingw-w64-clang-aarch64-SDL2
-          clangarm64/mingw-w64-clang-aarch64-SDL2_image
-          clangarm64/mingw-w64-clang-aarch64-SDL2_ttf
-          clangarm64/mingw-w64-clang-aarch64-freetype
-          clangarm64/mingw-w64-clang-aarch64-openssl
-          clangarm64/mingw-w64-clang-aarch64-gtest
-          clangarm64/mingw-w64-clang-aarch64-meson
-          p7zip
+        pacboy: >-
+          toolchain:p
+          SDL2:p
+          SDL2_image:p
+          SDL2_ttf:p
+          freetype:p
+          openssl:p
+          gtest:p
+          meson:p
     - name: Setup env
       run: |
         echo "extra_meson_args=${{ matrix.extra_meson_args }}" >> $GITHUB_ENV
