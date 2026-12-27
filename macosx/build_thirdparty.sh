@@ -10,12 +10,13 @@ BUILD_DIR="build"
 CLEAR_LIB_DIR=no
 LIB_DIR="libs"
 DEPLOYMENT_TARGET="10.12"
+DO_INSTALL=no
 
 #WITH_FREETYPE=true  # latest SDL_TTF bundles freetype
 #WITH_PNG=true  # only required as dependency of freetype
 
 function usage() {
-  echo "Usage: $(basename "$0") [--build-dir=] [--clear-build-dir] [--lib-dir=] [--clear-lib-dir] [--deployment-target=]"
+  echo "Usage: $(basename "$0") [--build-dir=] [--clear-build-dir] [--lib-dir=] [--clear-lib-dir] [--deployment-target=] [--install]"
 }
 
 while test $# -gt 0; do
@@ -39,6 +40,9 @@ while test $# -gt 0; do
       ;;
     --clear-lib-dir)
       CLEAR_LIB_DIR=yes
+      ;;
+    --install)
+      DO_INSTALL=yes
       ;;
     *)
       usage
@@ -116,6 +120,9 @@ if [ "$WITH_PNG" ]; then
     # shellcheck disable=SC2086
     ./configure $CONFIGURE_FLAGS
     make -j3
+    if test $DO_INSTALL = yes ; then
+      make install
+    fi
 
     [ -f "$LIB_PNG_TARGET" ] || { echo "Missing $LIB_PNG_TARGET..." ; exit 1; }
 
@@ -139,6 +146,9 @@ if [ "$WITH_FREETYPE" ]; then
     # shellcheck disable=SC2086
     ./configure $CONFIGURE_FLAGS --with-harfbuzz=no --with-brotli=no --with-png=yes
     make -j3
+    if test $DO_INSTALL = yes ; then
+      make install
+    fi
 
     [ -f "$LIB_FREETYPE_TARGET" ] || { echo "Missing $LIB_FREETYPE_TARGET..." ; exit 1; }
 
@@ -161,6 +171,9 @@ fi
 # shellcheck disable=SC2086
 ./configure $CONFIGURE_FLAGS
 make -j3
+if test $DO_INSTALL = yes ; then
+  make install
+fi
 
 [ -f "$LIB_SDL_TARGET" ] || { echo "Missing $LIB_SDL_TARGET..." ; exit 1; }
 
@@ -183,6 +196,9 @@ fi
 # shellcheck disable=SC2086
 ./configure $CONFIGURE_FLAGS $LIB_SDL_IMAGE_FEATURE_FLAGS
 make -j3
+if test $DO_INSTALL = yes ; then
+  make install
+fi
 
 [ -f $LIB_SDL_IMAGE_TARGET ] || { echo "Missing $LIB_SDL_IMAGE_TARGET..." ; exit 1; }
 
@@ -205,6 +221,9 @@ fi
 # shellcheck disable=SC2086
 ./configure $CONFIGURE_FLAGS
 make -j3
+if test $DO_INSTALL = yes ; then
+  make install
+fi
 
 [ -f "$LIB_SDL_TTF_TARGET" ] || { echo "Missing $LIB_SDL_TTF_TARGET..." ; exit 1; }
 
@@ -225,6 +244,9 @@ fi
 # shellcheck disable=SC2086
 ./config $CONFIGURE_FLAGS
 make -j4
+#if test $DO_INSTALL = yes ; then
+#  make install
+#fi
 
 [ -f "$LIB_OPENSSL_TARGET" ] || { echo "Missing $LIB_OPENSSL_TARGET..." ; exit 1; }
 [ -f "$LIB_CRYPTO_TARGET" ] || { echo "Missing $LIB_CRYPTO_TARGET..." ; exit 1; }
