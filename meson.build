@@ -423,7 +423,9 @@ subdir('bench')
 # tests
 # run with `meson test -C build`
 
-subdir('test')  # unit tests
+if not get_option('no-tests')
+    subdir('test')  # unit tests
+endif
 
 test(
     'version',  # this tests being able to run the built binary
