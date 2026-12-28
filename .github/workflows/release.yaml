@@ -231,7 +231,7 @@ jobs:
     - name: Install dependencies
       timeout-minutes: 5
       run: |
-        brew bundle --file=macosx/dev-Brewfile
+        brew bundle --file=macosx/dev-Brewfile --verbose
     - name: Build RELEASE
       run: |
         meson setup build
