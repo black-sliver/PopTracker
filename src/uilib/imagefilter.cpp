@@ -90,6 +90,12 @@ SDL_Surface* ImageFilter::apply(SDL_Surface *surf) const
             mask = IMG_Load_RW(SDL_RWFromMem((void*)args[1].c_str(), (int)args[1].length()), 1);
             if (mask) {
                 mask = makeTransparent(mask, 0xff, 0x00, 0xff, false);
+                if (mask && mask->format->BitsPerPixel < 32) {
+                    // Make sure mask is ARGB as palette images don't work with tint bliting
+                    SDL_Surface* old = mask;
+                    mask = SDL_ConvertSurfaceFormat(old, SDL_PIXELFORMAT_ARGB8888, 0);
+                    SDL_FreeSurface(old);
+                }
             }
             if (mask) {
                 SDL_SetSurfaceColorMod(mask, color.r,color.g,color.b);
@@ -108,7 +114,10 @@ SDL_Surface* ImageFilter::apply(SDL_Surface *surf) const
         }
         if (mask) {
             SDL_SetSurfaceBlendMode(mask, SDL_BLENDMODE_MUL);
-            SDL_BlitSurface(mask, nullptr, surf, nullptr);
+
+            if ( SDL_BlitSurface(mask, nullptr, surf, nullptr) != 0) {
+                fprintf(stderr, "Could not blit surface: %s\n", SDL_GetError());
+            }
             SDL_FreeSurface(mask);
         }
         return surf;
@@ -142,10 +151,18 @@ SDL_Surface* ImageFilter::apply(SDL_Surface *surf) const
                             p = q;
                         }
                     }
+                    // if overlay has a tint, we need an RGB(A) surface
+                    if (tName == "tint" && overlay->format->BitsPerPixel < 32) {
+                        SDL_Surface* old = overlay;
+                        overlay = SDL_ConvertSurfaceFormat(old, SDL_PIXELFORMAT_ARGB8888, 0);
+                        SDL_FreeSurface(old);
+                    }
                     overlay = ImageFilter(tName, tArgs).apply(overlay);
                 }
             }
-            SDL_BlitSurface(overlay, nullptr, surf, nullptr);
+            if ( SDL_BlitSurface(overlay, nullptr, surf, nullptr) != 0) {
+                fprintf(stderr, "Could not blit surface: %s\n", SDL_GetError());
+            }
             SDL_FreeSurface(overlay);
         }
         else {
