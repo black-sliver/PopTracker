@@ -297,6 +297,13 @@ a table representing an enum with the following constants: \
       ```
       overlay|image/chest.png|brightness:0.2|greyscale
       ```
+    - `tint|#xxxxxx|path/to/mask.png`: tint the image with `#xxxxxx` (hex color); if `mask.png` passed, tint using `mask.png` as a mask (since 0.37.0) e.g. t
+      ```
+      tint|#FF00AA
+      ```
+      ```
+      tint|#FF00AA|image/mask.png
+      ```
     - `brightness|x`: set image brightness by multiplying all colors with `x` (decimal); since 0.32.2
     - `dim`: same as `brightness|0.5`; since 0.32.2
     - `saturation|x|colorspace`: set saturation to `x`, if colorspace is `bt601` emulate brightness levels, otherwise average r, g, b; since 0.32.2
