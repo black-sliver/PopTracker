@@ -251,6 +251,18 @@ jobs:
         if-no-files-found: error
         retention-days: 1  # the minimum; merging into universal should run immediately after
         compression-level: 0  # already compressed
+    - name: Store failure logs
+      if: failure()
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: ${{ matrix.os }}_failure
+        path: |
+          build/meson-logs/**
+          build/*.h
+          build/*.json
+          build/*.manifest
+        if-no-files-found: ignore
+        compression-level: 9
 
   build-macos-universal:
     needs: build-macos
