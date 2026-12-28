@@ -8,6 +8,13 @@ option(
 )
 
 option(
+    'no-tests',
+    type : 'boolean',
+    value : false,
+    description : 'Skip configuring tests. This is useful if neither gtest not internet is available on the machine.'
+)
+
+option(
     'macos-deplyment-target',
     type : 'string',
     value : '10.15',
