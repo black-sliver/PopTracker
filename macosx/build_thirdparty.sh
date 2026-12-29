@@ -203,7 +203,7 @@ else
 fi
 
 echo "Autogen libsdl_image ..."
-./autogen.sh
+./autogen.sh || touch aclocal.m4 configure Makefile.am Makefile.in
 echo "Configure libsdl_image ..."
 # shellcheck disable=SC2086
 ./configure $CONFIGURE_FLAGS $LIB_SDL_IMAGE_FEATURE_FLAGS
@@ -232,7 +232,7 @@ else
 fi
 
 echo "Autogen libsdl_ttf ..."
-./autogen.sh
+./autogen.sh || touch aclocal.m4 configure Makefile.am Makefile.in
 echo "Configure libsdl_ttf ..."
 # shellcheck disable=SC2086
 ./configure $CONFIGURE_FLAGS
