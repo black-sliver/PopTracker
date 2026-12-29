@@ -117,11 +117,14 @@ if [ "$WITH_PNG" ]; then
       git checkout "$LIB_PNG_TAG"
     fi
 
+    echo "Configure libpng ..."
     # shellcheck disable=SC2086
     ./configure $CONFIGURE_FLAGS
-    make -j3
+    echo "Make libpng ..."
+    make -j3 || exit 1
     if test $DO_INSTALL = yes ; then
-      make install
+      echo "Install libpng ..."
+      make install || exit 1
     fi
 
     [ -f "$LIB_PNG_TARGET" ] || { echo "Missing $LIB_PNG_TARGET..." ; exit 1; }
@@ -142,12 +145,15 @@ if [ "$WITH_FREETYPE" ]; then
       git checkout "$LIB_FREETYPE_TAG"
     fi
 
+    echo "Autogen libfreetype ..."
     ./autogen.sh
+    echo "Configure libfreetype ..."
     # shellcheck disable=SC2086
     ./configure $CONFIGURE_FLAGS --with-harfbuzz=no --with-brotli=no --with-png=yes
-    make -j3
+    echo "Make libfreetype ..."
+    make -j3 || exit 1
     if test $DO_INSTALL = yes ; then
-      make install
+      make install || exit 1
     fi
 
     [ -f "$LIB_FREETYPE_TARGET" ] || { echo "Missing $LIB_FREETYPE_TARGET..." ; exit 1; }
@@ -167,12 +173,16 @@ else
   git checkout "$LIB_SDL_TAG"
 fi
 
+echo "Autogen libsdl ..."
 ./autogen.sh
+echo "Configure libsdl ..."
 # shellcheck disable=SC2086
 ./configure $CONFIGURE_FLAGS
-make -j3
+echo "Make libsdl ..."
+make -j3 || exit 1
 if test $DO_INSTALL = yes ; then
-  make install
+  echo "Install libsdl ..."
+  make install || exit 1
 fi
 
 [ -f "$LIB_SDL_TARGET" ] || { echo "Missing $LIB_SDL_TARGET..." ; exit 1; }
@@ -192,12 +202,16 @@ else
   git submodule update --recursive
 fi
 
+echo "Autogen libsdl_image ..."
 ./autogen.sh
+echo "Configure libsdl_image ..."
 # shellcheck disable=SC2086
 ./configure $CONFIGURE_FLAGS $LIB_SDL_IMAGE_FEATURE_FLAGS
-make -j3
+echo "Make libsdl_image ..."
+make -j3 || exit 1
 if test $DO_INSTALL = yes ; then
-  make install
+  echo "Install libsdl_image ..."
+  make install || exit 1
 fi
 
 [ -f $LIB_SDL_IMAGE_TARGET ] || { echo "Missing $LIB_SDL_IMAGE_TARGET..." ; exit 1; }
@@ -217,12 +231,16 @@ else
   git submodule update --recursive
 fi
 
+echo "Autogen libsdl_ttf ..."
 ./autogen.sh
+echo "Configure libsdl_ttf ..."
 # shellcheck disable=SC2086
 ./configure $CONFIGURE_FLAGS
-make -j3
+echo "Make libsdl_ttf ..."
+make -j3 || exit 1
 if test $DO_INSTALL = yes ; then
-  make install
+  echo "Install libsdl_ttf ..."
+  make install || exit 1
 fi
 
 [ -f "$LIB_SDL_TTF_TARGET" ] || { echo "Missing $LIB_SDL_TTF_TARGET..." ; exit 1; }
@@ -241,11 +259,14 @@ else
   git checkout "$LIB_OPENSSL_TAG"
 fi
 
+echo "Configure OpenSSL ..."
 # shellcheck disable=SC2086
 ./config $CONFIGURE_FLAGS
-make -j4
+echo "Make OpenSSL ..."
+make -j4 || exit 1
 #if test $DO_INSTALL = yes ; then
-#  make install
+#  echo "Install OpenSSL ..."
+#  make install || exit 1
 #fi
 
 [ -f "$LIB_OPENSSL_TARGET" ] || { echo "Missing $LIB_OPENSSL_TARGET..." ; exit 1; }
