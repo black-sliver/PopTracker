@@ -63,8 +63,10 @@ LIB_FREETYPE_URL="https://gitlab.freedesktop.org/freetype/freetype.git"
 LIB_OPENSSL_URL="https://github.com/openssl/openssl.git"
 
 LIB_SDL_TAG="release-2.32.10"
-LIB_SDL_IMAGE_TAG="release-2.8.12"
-LIB_SDL_TTF_TAG="release-2.24.0"
+LIB_SDL_IMAGE_TAG="release-2.8.x"
+LIB_SDL_IMAGE_COMMIT="ceb43e7ab3b9f8b50527d1b3a7f66e7ea2891186" # 2.8.12 + a bit
+LIB_SDL_TTF_TAG="release-2.24.x"
+LIB_SDL_TTF_COMMIT="877e38c50888b153c394dbf44a2411bbf59084be" # 2.24.0 + a bit
 LIB_PNG_TAG="v1.6.59"
 LIB_FREETYPE_TAG="VER-2-15-0"
 LIB_OPENSSL_TAG="openssl-3.5.10"
@@ -198,9 +200,9 @@ if [ ! -d "$LIB_SDL_IMAGE_DEST_DIR" ]; then
 else
   cd "$LIB_SDL_IMAGE_DEST_DIR" || exit 1
   git pull
-  git checkout "$LIB_SDL_IMAGE_TAG"
-  git submodule update --recursive
 fi
+git checkout "$LIB_SDL_IMAGE_COMMIT" || exit 1
+git submodule update --recursive
 
 echo "Autogen libsdl_image ..."
 ./autogen.sh || touch aclocal.m4 configure Makefile.am Makefile.in
@@ -227,9 +229,9 @@ if [ ! -d "$LIB_SDL_TTF_DEST_DIR" ]; then
 else
   cd "$LIB_SDL_TTF_DEST_DIR" || exit 1
   git pull
-  git checkout "$LIB_SDL_TTF_TAG"
-  git submodule update --recursive
 fi
+git checkout "$LIB_SDL_TTF_COMMIT" || exit 1
+git submodule update --recursive
 
 echo "Autogen libsdl_ttf ..."
 ./autogen.sh || touch aclocal.m4 configure Makefile.am Makefile.in
