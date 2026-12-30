@@ -2,10 +2,10 @@
 
 SDL_SRC=SDL2-2.32.10
 SDL_URL="https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz"
-IMAGE_SRC=SDL2_image-2.8.12
-IMAGE_URL="https://github.com/libsdl-org/SDL_image/releases/download/release-2.8.12/SDL2_image-2.8.12.tar.gz"
-TTF_SRC=SDL2_ttf-2.24.0
-TTF_URL="https://github.com/libsdl-org/SDL_ttf/releases/download/release-2.24.0/SDL2_ttf-2.24.0.tar.gz"
+IMAGE_SRC=SDL_image-ceb43e7ab3b9f8b50527d1b3a7f66e7ea2891186
+IMAGE_URL="https://github.com/libsdl-org/SDL_image/archive/ceb43e7ab3b9f8b50527d1b3a7f66e7ea2891186.tar.gz"  # 2.8.12 + a bit
+TTF_SRC=SDL_ttf-877e38c50888b153c394dbf44a2411bbf59084be
+TTF_URL="https://github.com/libsdl-org/SDL_ttf/archive/877e38c50888b153c394dbf44a2411bbf59084be.tar.gz"  # 2.24.0 + a bit
 
 # IMPORTANT: dynapi has to be disabled in SDL2-*/src/dynapi/SDL_dynapi.h, see sed -i below.
 #            loadso is now required for hardware renderers
@@ -47,22 +47,24 @@ build() {
 
 # Download missing sources
 if [ ! -d $SDL_SRC ]; then
-    wget "$SDL_URL"
-    tar -xzvf "$SDL_SRC.tar.gz"
+    wget "$SDL_URL" -O- | tar -xzv
     # disable dynapi
     sed -i 's/#define SDL_DYNAMIC_API 1$/#define SDL_DYNAMIC_API 0/' "$SDL_SRC/src/dynapi/SDL_dynapi.h"
 fi
 if [ ! -d $IMAGE_SRC ]; then
-    wget "$IMAGE_URL"
-    tar -xzvf "$IMAGE_SRC.tar.gz"
+    wget "$IMAGE_URL" -O- | tar -xzv
     (
       cd "$IMAGE_SRC" || exit 1
+      ./external/download.sh
       autoreconf -f -i  # for whatever reason this seems to be required
     )
 fi
 if [ ! -d "$TTF_SRC" ]; then
-    wget "$TTF_URL"
-    tar -xzvf "$TTF_SRC.tar.gz"
+    wget "$TTF_URL" -O- | tar -xzv
+    (
+      cd "$TTF_SRC" || exit 1
+      ./external/download.sh
+    )
 fi
 
 build "$SDL_SRC" "sdl" "$ARCH" "$SDL_FEATURE_FLAGS"
