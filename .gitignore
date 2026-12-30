@@ -23,6 +23,7 @@ thumbs.db
 gmon.out
 .cacert.sha256.etag
 .cacert.pem.sha256.etag
+/subprojects/googletest-*
 
 # exclude unused and scratch pad files
 .trash
