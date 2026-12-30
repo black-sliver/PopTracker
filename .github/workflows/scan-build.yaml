@@ -40,9 +40,10 @@ jobs:
           - os: ubuntu-latest
             shell: bash
             llvm-version: 23
-          # scan-build broken in msys2 mingw-w64-x86_64
+          # scan-build was broken in msys2 mingw-w64-x86_64; TODO: retest and enable if fixed
           #- os: windows-latest
           #  shell: msys2 {0}
+          #  msystem: ucrt64
 
     runs-on: ${{ matrix.os }}
 
@@ -65,25 +66,26 @@ jobs:
       - name: Install dependencies (msys2)
         if: ${{ startsWith(matrix.os, 'windows') }}
         timeout-minutes: 5
-        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c  # v2.34.0
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e  # v2.35.0
         with:
+          msystem: ${{ matrix.msystem }}
           release: false
           update: false
           install: >-
             base-devel
             coreutils
             make
-            mingw-w64-x86_64-toolchain
-            mingw64/mingw-w64-x86_64-SDL2
-            mingw64/mingw-w64-x86_64-SDL2_image
-            mingw64/mingw-w64-x86_64-SDL2_ttf
-            mingw64/mingw-w64-x86_64-freetype
-            mingw64/mingw-w64-x86_64-openssl
-            mingw64/mingw-w64-x86_64-gtest
-            mingw64/mingw-w64-x86_64-clang-analyzer
-            mingw64/mingw-w64-x86_64-perl
-            mingw64/mingw-w64-x86_64-meson
             p7zip
+          pacboy: >-
+            toolchain:p
+            SDL2:p
+            SDL2_image:p
+            SDL2_ttf:p
+            freetype:p
+            openssl:p
+            gtest:p
+            meson:p
+            clang-analyzer:p
       - name: Install newer Clang and scan-build command (ubuntu)
         if: ${{ startsWith(matrix.os, 'ubuntu') }}
         timeout-minutes: 5
