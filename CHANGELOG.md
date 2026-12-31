@@ -1,22 +1,19 @@
 # PopTracker Changelog
 
-## v0.36.1-rc2
-
-* Fixes
-  * Update dependencies
-* Other Changes
-  * switch Windows builds to UCRT - drops support for Windows < 10
-  * disable QOI image support in release builds - supporting this was unintentional
-
-## v0.36.1-rc1
+## v0.36.1
 
 * App Features
   * Improved error messages in console
 * Fixes
   * Fix some potential crashes in error handling
+  * Update dependencies
+    * Validate hostname for wss connections
+    * Fix some potential crashes or hangs when loading images or fonts
 * Other Changes
   * Add support for OpenSSL 4.x
-  * Update dependencies and certificates
+  * switch Windows builds to UCRT - drops support for Windows < 10
+  * disable QOI image support in release builds - supporting this was unintentional
+  * Update bundled certificates
 
 ## v0.36.0
 
