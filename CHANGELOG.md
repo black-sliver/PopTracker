@@ -1,5 +1,13 @@
 # PopTracker Changelog
 
+## v0.36.1-rc2
+
+* Fixes
+  * Update dependencies
+* Other Changes
+  * switch Windows builds to UCRT - drops support for Windows < 10
+  * disable QOI image support in release builds - supporting this was unintentional
+
 ## v0.36.1-rc1
 
 * App Features

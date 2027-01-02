@@ -89,13 +89,13 @@ After pulling, if submodules changed, use `git submodule update --recursive`.
 
 ### GCC / MSYS2
 - install MSYS2 from https://www.msys2.org/
-- use the MINGW64 terminal to install dependencies and building
+- use the UCRT64 terminal to install dependencies and building
 - install dependencies:
 
   ```
-  pacman -S base-devel coreutils make mingw-w64-x86_64-toolchain mingw64/mingw-w64-x86_64-SDL2 \
-  mingw64/mingw-w64-x86_64-SDL2_image mingw64/mingw-w64-x86_64-SDL2_ttf mingw64/mingw-w64-x86_64-freetype \
-  mingw64/mingw-w64-x86_64-openssl p7zip mingw-w64-x86_64-meson jq
+  pacman -S base-devel coreutils make mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-sdl2 \
+  mingw-w64-ucrt-x86_64-sdl2-image mingw-w64-ucrt-x86_64-sdl2-ttf mingw-w64-ucrt-x86_64-freetype \
+  mingw-w64-ucrt-x86_64-openssl mingw-w64-ucrt-x86_64-meson p7zip jq
   ```
 
   or see [GitHub workflow](https://github.com/black-sliver/PopTracker/blob/master/.github/workflows/binaries.yaml)

@@ -2,10 +2,10 @@
 
 SDL_SRC=SDL2-2.32.10
 SDL_URL="https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz"
-IMAGE_SRC=SDL2_image-2.8.12
-IMAGE_URL="https://github.com/libsdl-org/SDL_image/releases/download/release-2.8.12/SDL2_image-2.8.12.tar.gz"
-TTF_SRC=SDL2_ttf-2.24.0
-TTF_URL="https://github.com/libsdl-org/SDL_ttf/releases/download/release-2.24.0/SDL2_ttf-2.24.0.tar.gz"
+IMAGE_SRC=SDL_image-ceb43e7ab3b9f8b50527d1b3a7f66e7ea2891186
+IMAGE_URL="https://github.com/libsdl-org/SDL_image/archive/ceb43e7ab3b9f8b50527d1b3a7f66e7ea2891186.tar.gz"  # 2.8.12 + a bit
+TTF_SRC=SDL_ttf-877e38c50888b153c394dbf44a2411bbf59084be
+TTF_URL="https://github.com/libsdl-org/SDL_ttf/archive/877e38c50888b153c394dbf44a2411bbf59084be.tar.gz"  # 2.24.0 + a bit
 
 # IMPORTANT: dynapi has to be disabled in SDL2-*/src/dynapi/SDL_dynapi.h, see sed -i below.
 #            loadso is now required for hardware renderers
@@ -13,7 +13,7 @@ TTF_URL="https://github.com/libsdl-org/SDL_ttf/releases/download/release-2.24.0/
 ARCH=$(gcc -dumpmachine | sed "s/-.*$//")
 OUTPUT_FLAGS="--enable-static --disable-shared" # --with-gnu-ld"
 # TODO: decide what to do with webp
-IMAGE_FEATURE_FLAGS="--disable-sdltest --disable-stb-image --enable-bmp --enable-gif --enable-jpg --enable-png --disable-avif --disable-jpg-shared --disable-save-jpg --disable-jxl --disable-jxl-shared --disable-lbm --disable-pcx --disable-png-shared --disable-save-png --disable-pnm --disable-svg --disable-tga --disable-tif --disable-tif-shared --disable-xcf --disable-xpm --disable-xv --disable-goi"
+IMAGE_FEATURE_FLAGS="--disable-sdltest --disable-stb-image --enable-bmp --enable-gif --enable-jpg --enable-png --disable-avif --disable-jpg-shared --disable-save-jpg --disable-jxl --disable-jxl-shared --disable-lbm --disable-pcx --disable-png-shared --disable-save-png --disable-pnm --disable-svg --disable-tga --disable-tif --disable-tif-shared --disable-xcf --disable-xpm --disable-xv --disable-qoi"
 TTF_FEATURE_FLAGS="--disable-sdltest --disable-freetypetest"
 SDL_FEATURE_FLAGS="--disable-alsatest --disable-esdtest --disable-audio --disable-joystick --disable-haptic --disable-sensor --disable-power --disable-filesystem --disable-cpuinfo --disable-jack --disable-esd --disable-pipewire --disable-pulseaudio --disable-arts --disable-nas --disable-sndio --disable-fusionsound --disable-diskaudio --disable-dummyaudio --disable-libsamplerate --disable-libudev"
 #RELEASE_FLAGS="-ffunction-sections -fdata-sections -Wl,--gc-sections -Os -s"
@@ -47,22 +47,24 @@ build() {
 
 # Download missing sources
 if [ ! -d $SDL_SRC ]; then
-    wget "$SDL_URL"
-    tar -xzvf "$SDL_SRC.tar.gz"
+    wget "$SDL_URL" -O- | tar -xzv
     # disable dynapi
     sed -i 's/#define SDL_DYNAMIC_API 1$/#define SDL_DYNAMIC_API 0/' "$SDL_SRC/src/dynapi/SDL_dynapi.h"
 fi
 if [ ! -d $IMAGE_SRC ]; then
-    wget "$IMAGE_URL"
-    tar -xzvf "$IMAGE_SRC.tar.gz"
+    wget "$IMAGE_URL" -O- | tar -xzv
     (
       cd "$IMAGE_SRC" || exit 1
+      ./external/download.sh
       autoreconf -f -i  # for whatever reason this seems to be required
     )
 fi
 if [ ! -d "$TTF_SRC" ]; then
-    wget "$TTF_URL"
-    tar -xzvf "$TTF_SRC.tar.gz"
+    wget "$TTF_URL" -O- | tar -xzv
+    (
+      cd "$TTF_SRC" || exit 1
+      ./external/download.sh
+    )
 fi
 
 build "$SDL_SRC" "sdl" "$ARCH" "$SDL_FEATURE_FLAGS"

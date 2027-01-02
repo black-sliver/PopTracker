@@ -360,6 +360,7 @@ jobs:
           autoconf-wrapper
           p7zip
           wget
+          git
         pacboy: >-
           toolchain:p
           SDL2:p
