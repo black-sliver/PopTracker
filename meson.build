@@ -18,7 +18,7 @@
 project(
     'PopTracker',
     ['cpp', 'c'],
-    version : '0.36.1-rc1',
+    version : '0.36.1-rc2',
     default_options : [
         'warning_level=2',  # We don't want pedantic. We target specific compilers.
         'cpp_std=c++1z',
@@ -423,7 +423,9 @@ subdir('bench')
 # tests
 # run with `meson test -C build`
 
-subdir('test')  # unit tests
+if not get_option('no-tests')
+    subdir('test')  # unit tests
+endif
 
 test(
     'version',  # this tests being able to run the built binary

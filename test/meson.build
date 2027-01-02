@@ -79,8 +79,8 @@ endif
 
 # test dependencies
 
-gtest_dep = dependency('gtest', required : false)  # only for tests
-gmock_dep = dependency('gmock', required : false)  # only for tests
+gtest_dep = dependency('gtest', fallback : ['gtest', 'gtest_dep'])  # only for tests
+gmock_dep = dependency('gmock', fallback : ['gtest', 'gmock_dep'])  # only for tests
 if not gtest_dep.found() or not gmock_dep.found()
     # TODO: use a wrap if not found?
     warning('Test dependencies not found! Won\'t be able to build/run tests!')

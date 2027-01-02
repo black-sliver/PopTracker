@@ -32,7 +32,7 @@ pkgs.mkShell {
 
   shellHook = ''
     echo "PopTracker build environment loaded"
-    echo "Run: meson setup build && meson compile -C build"
+    echo "Run: meson setup build -Dno-tests=true && meson compile -C build"
     echo "RUN: ./build/poptracker"
   '';
 }

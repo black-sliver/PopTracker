@@ -34,10 +34,6 @@ env:
   APPRUN_HOOKS_URL: 'https://github.com/AppImageCrafters/AppRun/releases/download/v2.0.0/libapprun_hooks-Release-x86_64.so'
   APPRUN_HOOKS_HASH: '1f64dd2161be3242f106c891b2daf27bbdd2103c20b28f57f61a56cdccb1eb6a'
   APPRUN_HOOKS_NAME: 'libapprun_hooks-Release-x86_64.so'
-  ADVANCECOMP_URL: 'https://github.com/amadvance/advancecomp/releases/download/v2.6/advancecomp-2.6-windows-x64.zip'
-  ADVANCECOMP_HASH: '39478e2810d2e6fecea321d11a8e8aad678e9e52f83c684d85dcb70342607704'
-  JQ_WIN64_URL: 'https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-win64.exe'
-  JQ_WIN64_HASH: 'a6fc67fedaf9128a3309a1e2ebb8b986aeccf70122ee46d2cb4849e423f0c627'
 
 jobs:
   build-ubuntu:
@@ -192,18 +188,39 @@ jobs:
       with:
         submodules: recursive
         persist-credentials: false
-    - name: Install dependencies
+    - name: Install dependencies (brew)
+      if: false  # we build and install deps directly now that brew is dead on intel mac
       timeout-minutes: 5
       run: |
-        brew bundle --file=macosx/dev-Brewfile
+        brew bundle --file=macosx/dev-Brewfile --verbose
+    - name: Install python
+      if: ${{ startsWith(matrix.os, 'macos') }}
+      uses: actions/setup-python@v7.1.0  # immutable
+      with:
+        python-version: '3.14'
+    - name: Install meson
+      if: ${{ startsWith(matrix.os, 'macos') }}
+      run: |
+        python -m pip install meson==1.13.1 ninja==1.13.2
     - name: Cache/restore macosx-libs
-      if: ${{ github.event_name != 'workflow_dispatch' }}
+      if: ${{ startsWith(matrix.os, 'macos') && github.event_name != 'workflow_dispatch' }}
       uses: actions/cache@v6.1.0
       with:
         key: libs-${{ runner.os }}-${{ runner.arch }}--${{ hashFiles('macosx/*.sh') }}
         path: |
           macosx/build
           macosx/libs
+    - name: Build and install dependencies
+      if: ${{ startsWith(matrix.os, 'macos') }}
+      run: |
+        sudo chmod a+rwx /usr/local/  # make install fails otherwise on M1
+        mkdir -p /usr/local/include
+        cd macosx
+        sh ./build_thirdparty.sh \
+            --deployment-target=10.15 \
+            --build-dir=build \
+            --lib-dir=libs \
+            --install
     - name: Build RELEASE
       run: |
         meson setup build
@@ -234,6 +251,18 @@ jobs:
         if-no-files-found: error
         retention-days: 1  # the minimum; merging into universal should run immediately after
         compression-level: 0  # already compressed
+    - name: Store failure logs
+      if: failure()
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: ${{ matrix.os }}_failure
+        path: |
+          build/meson-logs/**
+          build/*.h
+          build/*.json
+          build/*.manifest
+        if-no-files-found: ignore
+        compression-level: 9
 
   build-macos-universal:
     needs: build-macos
@@ -287,40 +316,32 @@ jobs:
       shell: bash
       run: |
         echo "UNAME=win64" >> $GITHUB_ENV
-    - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c  # v2.34.0
+    - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e  # v2.35.0
       timeout-minutes: 5
       with:
+        msystem: ucrt64
         update: true
         cache: ${{ github.event_name != 'workflow_dispatch' }}
         install: >-
           base-devel
           coreutils
           make
-          mingw-w64-x86_64-toolchain
           autoconf-wrapper
-          mingw-w64-x86_64-autotools
-          mingw-w64-x86_64-sdl2-compat
-          mingw-w64-x86_64-sdl2-image
-          mingw-w64-x86_64-sdl2-ttf
-          mingw64/mingw-w64-x86_64-freetype
-          mingw64/mingw-w64-x86_64-openssl
-          mingw64/mingw-w64-x86_64-gtest
-          mingw64/mingw-w64-x86_64-meson
           p7zip
           wget
-    - name: Install advzip and jq
-      shell: msys2 {0}
-      run: |
-        # TODO: switch back to msys packages once we switch to ucrt
-        wget -O advancecomp.zip \
-          "${ADVANCECOMP_URL}"
-        echo "${ADVANCECOMP_HASH} advancecomp.zip" | sha256sum -c
-        wget -O jq.exe \
-          "${JQ_WIN64_URL}"
-        echo "${JQ_WIN64_HASH} jq.exe" | sha256sum -c
-        mkdir -p "$HOME/.local/bin"
-        7z e "-o$HOME/.local/bin" advancecomp.zip '*.exe'
-        mv jq.exe "$HOME/.local/bin/"
+          git
+        pacboy: >-
+          toolchain:p
+          SDL2:p
+          SDL2_image:p
+          SDL2_ttf:p
+          freetype:p
+          openssl:p
+          gtest:p
+          meson:p
+          autotools:p
+          advancecomp:p
+          jq:p
     - uses: actions/checkout@v7.0.1
       with:
         submodules: recursive
@@ -342,7 +363,7 @@ jobs:
     - name: Uninstall system libs
       shell: msys2 {0}
       run: |
-          pacman -R --noconfirm mingw-w64-x86_64-sdl3 mingw-w64-x86_64-sdl2-compat mingw-w64-x86_64-sdl2-image mingw-w64-x86_64-sdl2-ttf
+        pacman -R --noconfirm mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-sdl2-compat mingw-w64-ucrt-x86_64-sdl2-image mingw-w64-ucrt-x86_64-sdl2-ttf
     - name: Build RELEASE
       shell: msys2 {0}
       run: |
