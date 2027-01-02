@@ -288,17 +288,28 @@ a table representing an enum with the following constants: \
             ...
         ]
     
-  + img_mods filter to be applied on the img
-    - `@disabled`: as defined in `settings.json`'s "disabled_image_filter"; defaults to `grey`
-    - `grey`: 0% saturation + 67% brightness
-    - `gray`: same as `grey`; since 0.35.4
-    - `disable`: same as `grey`
-    - `overlay|path/to/img.png|overlay_filters...`: draw a second image over it; overlay_filters are applied to overlay (since 0.25.6)
-    - `brightness|x`: set image brightness by multiplying all colors with `x` (decimal); since 0.32.2
-    - `dim`: same as `brightness|0.5`; since 0.32.2
-    - `saturation|x|colorspace`: set saturation to `x`, if colorspace is `bt601` emulate brightness levels, otherwise average r, g, b; since 0.32.2
-    - `greyscale`: same as `saturation|0`; since 0.32.2
-    - `grayscale`: same as `greyscale`; since 0.35.4
+  + img_mods filter to be applied on the img  
+  ![Example](images/icon.png)
+    - `@disabled`: as defined in `settings.json`'s "disabled_image_filter"; defaults to `grey`  
+    ![@disabled filter](images/grey.png)
+    - `grey`: 0% saturation + 67% brightness  
+      ![Grey filter](images/grey.png)
+    - `gray`: same as `grey`; since 0.35.4  
+      ![Gray filter](images/grey.png)
+    - `disable`: same as `grey`  
+      ![Disable filter](images/grey.png)
+    - `overlay|path/to/img.png|overlay_filters...`: draw a second image over it; overlay_filters are applied to overlay (since 0.25.6)  
+      ![Overlay filter](images/overlay.png) ![Overlay grey filter](images/overlay-grey.png)
+    - `brightness|x`: set image brightness by multiplying all colors with `x` (decimal); since 0.32.2  
+      ![Brightness filter](images/brightness.png)
+    - `dim`: same as `brightness|0.5`; since 0.32.2  
+      ![Dim filter](images/brightness.png)
+    - `saturation|x|colorspace`: set saturation to `x`, if colorspace is `bt601` emulate brightness levels, otherwise average r, g, b; since 0.32.2  
+      ![Saturation filter](images/saturation.png)
+    - `greyscale`: same as `saturation|0`; since 0.32.2  
+      ![Greyscale filter](images/greyscale.png)
+    - `grayscale`: same as `greyscale`; since 0.35.4  
+      ![Grayscale filter](images/greyscale.png)
     - NOTE: order matters, applied left to right
   + inherit_codes: `true` (the default) will make a stage also provide all codes the previous stage provides.
     See the table below for an example.
