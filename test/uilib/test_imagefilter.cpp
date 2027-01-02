@@ -35,6 +35,15 @@ static std::string getSampleOverlayData()
     return res;
 }
 
+static SDL_Surface* convertToARGB(SDL_Surface* surf) {
+    if (surf->format->BitsPerPixel < 32) {
+        SDL_Surface *old = surf;
+        surf = SDL_ConvertSurfaceFormat(old, SDL_PIXELFORMAT_ARGB8888, 0);
+        SDL_FreeSurface(old);
+    }
+    return surf;
+}
+
 static std::string getPaletteData(const SDL_Surface* surf)
 {
     if (surf->format->palette) {
@@ -225,6 +234,128 @@ TEST(ImageFilterTest, MissingOverlayUnmodied) {
     }
 }
 
+TEST(ImageFilterTest, MissingTintUnmodied) {
+    SDL_Surface* surf = convertToARGB(IMG_Load(asset("closed.png").u8string().c_str()));
+    ASSERT_TRUE(surf);
+    const std::string originalData = getPixelData(surf);
+    const std::string originalPalette = getPaletteData(surf);
+    const ImageFilter filter("tint");
+    SDL_Surface* surf2 = filter.apply(surf);
+    ASSERT_TRUE(surf2);
+    EXPECT_EQ(surf, surf2);
+    const std::string modifiedData = getPixelData(surf2);
+    const std::string modifiedPalette = getPaletteData(surf2);
+    EXPECT_EQ(originalData, modifiedData);
+    EXPECT_EQ(originalPalette, modifiedPalette);
+    SDL_FreeSurface(surf2);
+    if (surf != surf2) {
+        // we expected filter to modify the surface in place
+        SDL_FreeSurface(surf);
+        FAIL() << "Unexpected copy of surf";
+    }
+}
+
+TEST(ImageFilterTest, NoTintUnmodied) {
+    SDL_Surface* surf = convertToARGB(IMG_Load(asset("closed.png").u8string().c_str()));
+    ASSERT_TRUE(surf);
+    const std::string originalData = getPixelData(surf);
+    const std::string originalPalette = getPaletteData(surf);
+    const ImageFilter filter("tint", "#FFFFFF");
+    SDL_Surface* surf2 = filter.apply(surf);
+    ASSERT_TRUE(surf2);
+    EXPECT_EQ(surf, surf2);
+    const std::string modifiedData = getPixelData(surf2);
+    const std::string modifiedPalette = getPaletteData(surf2);
+    EXPECT_EQ(originalData, modifiedData);
+    EXPECT_EQ(originalPalette, modifiedPalette);
+    SDL_FreeSurface(surf2);
+    if (surf != surf2) {
+        // we expected filter to modify the surface in place
+        SDL_FreeSurface(surf);
+        FAIL() << "Unexpected copy of surf";
+    }
+}
+
+TEST(ImageFilterTest, TintSupportsShortHexColor) {
+    std::string originalData;
+    std::string originalPalette;
+    std::string data1;
+    std::string palette1;
+    std::string data2;
+    std::string palette2;
+    {
+        SDL_Surface* surf = convertToARGB(IMG_Load(asset("closed.png").u8string().c_str()));
+        ASSERT_TRUE(surf);
+        originalData = getPixelData(surf);
+        originalPalette = getPaletteData(surf);
+        ImageFilter filter("tint", "#FF0000");
+        SDL_Surface* surf2 = filter.apply(surf);
+        ASSERT_TRUE(surf2);
+        data1 = getPixelData(surf2);
+        palette1 = getPaletteData(surf2);
+        SDL_FreeSurface(surf2);
+        if (surf != surf2) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf2) << "Unexpected copy of surf";
+    }
+    {
+        SDL_Surface* surf = convertToARGB(IMG_Load(asset("closed.png").u8string().c_str()));
+        ASSERT_TRUE(surf);
+        ImageFilter filter("tint", "#F00");
+        SDL_Surface* surf2 = filter.apply(surf);
+        ASSERT_TRUE(surf2);
+        data2 = getPixelData(surf2);
+        palette2 = getPaletteData(surf2);
+        SDL_FreeSurface(surf2);
+        if (surf != surf2) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf2) << "Unexpected copy of surf";
+    }
+    ASSERT_TRUE(originalData != data1 || originalPalette != palette1) << "Tint didn't modify image";
+    ASSERT_TRUE(data1 == data2 && palette1 == palette2) << "Tint didn't read hex color correctly";
+}
+
+TEST(ImageFilterTest, FilteredTint) {
+    std::string originalData;
+    std::string originalPalette;
+    std::string data1;
+    std::string palette1;
+    std::string data2;
+    std::string palette2;
+    {
+        SDL_Surface* surf = convertToARGB(IMG_Load(asset("closed.png").u8string().c_str()));
+        ASSERT_TRUE(surf);
+        originalData = getPixelData(surf);
+        originalPalette = getPaletteData(surf);
+        ImageFilter filter("tint", "#FF0000");
+        SDL_Surface* surf2 = filter.apply(surf);
+        ASSERT_TRUE(surf2);
+        data1 = getPixelData(surf2);
+        palette1 = getPaletteData(surf2);
+        SDL_FreeSurface(surf2);
+        if (surf != surf2) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf2) << "Unexpected copy of surf";
+    }
+    {
+        SDL_Surface* surf = convertToARGB(IMG_Load(asset("closed.png").u8string().c_str()));
+        ASSERT_TRUE(surf);
+        std::vector<std::string> args = {"#FF0000", getSampleOverlayData()};
+        ImageFilter filter("tint", args);
+        SDL_Surface* surf2 = filter.apply(surf);
+        ASSERT_TRUE(surf2);
+        data2 = getPixelData(surf2);
+        palette2 = getPaletteData(surf2);
+        SDL_FreeSurface(surf2);
+        if (surf != surf2) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf2) << "Unexpected copy of surf";
+    }
+    ASSERT_TRUE(originalData != data1 || originalPalette != palette1) << "Tint didn't modify image";
+    ASSERT_TRUE(originalData != data2 || originalData != palette2) << "Tint didn't modify image";
+    ASSERT_TRUE(data1 != data2 || palette1 != palette2) << "Tint mask wasn't used";
+}
+
 TEST(ImageFilterTest, FilteredOverlay) {
     std::string data0;
     std::string palette0;
@@ -263,6 +394,156 @@ TEST(ImageFilterTest, FilteredOverlay) {
     }
     ASSERT_TRUE(data0 != data2 || palette0 != palette2);
     ASSERT_TRUE(data1 != data2 || palette1 != palette2);
+}
+
+TEST(ImageFilterTest, OverlayFilterArguments) {
+    std::string data0;
+    std::string palette0;
+    std::string data1;
+    std::string palette1;
+    std::string data2;
+    std::string palette2;
+    std::string data3;
+    std::string palette3;
+    std::string data4;
+    std::string palette4;
+    {
+        SDL_Surface* surf = IMG_Load(asset("closed.png").u8string().c_str());
+        ASSERT_TRUE(surf);
+        data0 = getPixelData(surf);
+        palette0 = getPaletteData(surf);
+        std::vector<std::string> args = {getSampleOverlayData(), "saturation"};
+        ImageFilter filter("overlay", args);
+        SDL_Surface* surf1 = filter.apply(surf);
+        ASSERT_TRUE(surf1);
+        data1 = getPixelData(surf1);
+        palette1 = getPaletteData(surf1);
+        SDL_FreeSurface(surf1);
+        if (surf != surf1) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf1) << "Unexpected copy of surf";
+    }
+    {
+        SDL_Surface* surf = IMG_Load(asset("closed.png").u8string().c_str());
+        ASSERT_TRUE(surf);
+        std::vector<std::string> args = {getSampleOverlayData(), "saturation:0"};
+        ImageFilter filter("overlay", args);
+        SDL_Surface* surf1 = filter.apply(surf);
+        ASSERT_TRUE(surf1);
+        data2 = getPixelData(surf1);
+        palette2 = getPaletteData(surf1);
+        SDL_FreeSurface(surf1);
+        if (surf != surf1) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf1) << "Unexpected copy of surf";
+    }
+    {
+        SDL_Surface* surf = IMG_Load(asset("closed.png").u8string().c_str());
+        ASSERT_TRUE(surf);
+        std::vector<std::string> args = {getSampleOverlayData(), "dim", "greyscale"};
+        ImageFilter filter("overlay", args);
+        SDL_Surface* surf2 = filter.apply(surf);
+        ASSERT_TRUE(surf2);
+        data3 = getPixelData(surf2);
+        palette3 = getPaletteData(surf2);
+        SDL_FreeSurface(surf2);
+        if (surf != surf2) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf2) << "Unexpected copy of surf";
+    }
+    {
+        SDL_Surface* surf = IMG_Load(asset("closed.png").u8string().c_str());
+        ASSERT_TRUE(surf);
+        std::vector<std::string> args = {getSampleOverlayData(), "brightness:0.5", "saturation:0"};
+        ImageFilter filter("overlay", args);
+        SDL_Surface* surf2 = filter.apply(surf);
+        ASSERT_TRUE(surf2);
+        data4 = getPixelData(surf2);
+        palette4 = getPaletteData(surf2);
+        SDL_FreeSurface(surf2);
+        if (surf != surf2) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf2) << "Unexpected copy of surf";
+    }
+    ASSERT_TRUE(data1 != data0 || palette1 != palette0);
+    ASSERT_TRUE(data2 != data0 || palette2 != palette0);
+    ASSERT_TRUE(data2 != data1 || palette2 != palette1);
+    ASSERT_TRUE(data3 == data4 && palette3 == palette4);
+}
+
+TEST(ImageFilterTest, OverlayTint) {
+    // Image + Overlay
+    std::string originalPixel;
+    std::string originalPalette;
+    // Tint Image + Overlay
+    std::string data1;
+    std::string palette1;
+    // Image + Tint Overlay
+    std::string data2;
+    std::string palette2;
+    // Tint Image + Tint Overlay
+    std::string data3;
+    std::string palette3;
+    {
+        SDL_Surface* surf = convertToARGB(IMG_Load(asset("closed.png").u8string().c_str()));
+        ASSERT_TRUE(surf);
+        ImageFilter filter("overlay", getSampleOverlayData());
+        SDL_Surface* surf2 = filter.apply(surf);
+        ASSERT_TRUE(surf2);
+        originalPixel = getPixelData(surf2);
+        originalPalette = getPaletteData(surf2);
+        SDL_FreeSurface(surf2);
+        if (surf != surf2) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf2) << "Unexpected copy of surf";
+    }
+    {
+        SDL_Surface* surf = convertToARGB(IMG_Load(asset("closed.png").u8string().c_str()));
+        ASSERT_TRUE(surf);
+        ImageFilter filter("tint", "#FF0000");
+        surf = filter.apply(surf);
+        ImageFilter filter2("overlay", getSampleOverlayData());
+        SDL_Surface* surf2 = filter2.apply(surf);
+        ASSERT_TRUE(surf2);
+        data1 = getPixelData(surf2);
+        palette1 = getPaletteData(surf2);
+        SDL_FreeSurface(surf2);
+        if (surf != surf2) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf2) << "Unexpected copy of surf";
+    }
+    {
+        SDL_Surface* surf = convertToARGB(IMG_Load(asset("closed.png").u8string().c_str()));
+        ASSERT_TRUE(surf);
+        std::vector<std::string> args = {getSampleOverlayData(), "tint:#FF0000"};
+        ImageFilter filter("overlay", args);
+        SDL_Surface* surf2 = filter.apply(surf);
+        ASSERT_TRUE(surf2);
+        data2 = getPixelData(surf2);
+        palette2 = getPaletteData(surf2);
+        SDL_FreeSurface(surf2);
+        if (surf != surf2) // we expected filter to modify the surface in place
+            SDL_FreeSurface(surf);
+        EXPECT_EQ(surf, surf2) << "Unexpected copy of surf";
+    }
+    {
+        SDL_Surface* surf = convertToARGB(IMG_Load(asset("closed.png").u8string().c_str()));
+        ASSERT_TRUE(surf);
+        ImageFilter filter("tint", "#FF0000");
+        surf = filter.apply(surf);
+        std::vector<std::string> args = {getSampleOverlayData(), "tint:#FF0000"};
+        ImageFilter filter2("overlay", args);
+        SDL_Surface* surf2 = filter2.apply(surf);
+        ASSERT_TRUE(surf2);
+        data3 = getPixelData(surf2);
+        palette3 = getPaletteData(surf2);
+    }
+    ASSERT_TRUE(originalPixel != data1 || originalPalette != palette1) << "Tint wasn't applied to image";
+    ASSERT_TRUE(originalPixel != data2 || originalPalette != palette2) << "Tint wasn't applied to image";
+    ASSERT_TRUE(originalPixel != data3 || originalPalette != palette3) << "Tint wasn't applied to image";
+    ASSERT_TRUE(data1 != data2 || palette1 != palette2) << "Tint was applied to wrong part of image";
+    ASSERT_TRUE(data1 != data3 || palette1 != palette3) << "Tint was applied to wrong part of image";
+    ASSERT_TRUE(data2 != data3 || palette2 != palette3) << "Tint was applied to wrong part of image";
 }
 
 TEST(ImageFilterTest, CompareArgless) {

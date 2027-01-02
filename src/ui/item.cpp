@@ -59,7 +59,7 @@ static SDL_Surface* updateSurface(SDL_Surface* surf, const std::list<ImageFilter
     // if filters have an overlay, we need an RGB(A) surface
     bool needsRGB = false;
     for (auto& filter: filters) {
-        if (filter.name == "overlay") {
+        if (filter.name == "overlay" || filter.name == "tint") {
             needsRGB = true;
             break;
         }

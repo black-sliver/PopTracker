@@ -76,6 +76,13 @@ static std::list<ImageFilter> imageModsToFilters(const Tracker* tracker, const s
                     }
                 }
             }
+            if (name == "tint" && args.size() > 1) {
+                // read actual image data into arg instead of filename
+                // TODO: make this lazy
+                const std::string tmp = std::move(args[1]);
+                if (!tracker->getPack()->ReadFile(tmp, args[1]))
+                    fprintf(stderr, "Error loading \"%s\" for tint!\n", sanitize_filename(tmp).c_str());
+            }
             filters.emplace_back(name, args);
         }
     }
