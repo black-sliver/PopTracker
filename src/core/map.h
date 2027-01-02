@@ -17,16 +17,16 @@ public:
 
 protected:
     int _locationSize=65;
-    int _locationBorderThickness=8;
-    int _locationBorderStrength=-1;
+    float _locationBorderThickness=8.0f;
+    float _locationBorderStrength=-1.0f;
     LocationShape _locationShape = LocationShape::UNSPECIFIED;
     LocationOrientation _locationOrientation = LocationOrientation::UNSPECIFIED;
     std::string _img;
 
 public:
     int getLocationSize() const { return _locationSize; }
-    int getLocationBorderThickness() const { return _locationBorderThickness; }
-    int getLocationBorderStrength() const { return _locationBorderStrength; }
+    float getLocationBorderThickness() const { return _locationBorderThickness; }
+    float getLocationBorderStrength() const { return _locationBorderStrength; }
     LocationShape getLocationShape() const
     {
         return _locationShape;

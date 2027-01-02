@@ -130,6 +130,17 @@ static int to_int(const nlohmann::json& j, int dflt)
     }
     return dflt;
 }
+static float to_float(const nlohmann::json& j, float dflt)
+{
+    if (j.is_number()) return j.get<float>();
+    if (j.is_string()) {
+        auto s = j.get<std::string>();
+        char* end;
+        float n = strtof(s.c_str(), &end);
+        if (end && end != s.c_str() && *end == 0) return n;
+    }
+    return dflt;
+}
 static Direction to_direction(const nlohmann::json& j, Direction dflt=Direction::UNDEFINED)
 {
     std::string s = to_string(j,"");

@@ -92,7 +92,7 @@ private:
     void calculateSrcAndDst(int offX, int offY, bool clip, float& baseScale, SDL_Rect& srcRect,
         SDL_FRect& dstRect) const;
     static void calculateLocationScreenRect(const Point& pos, const SDL_Rect& srcRect, const SDL_FRect& dstRect,
-        float baseScale, int& innerX, int& innerY, int& innerW, int& innerH, int& borderSize);
+        float baseScale, int& innerX, int& innerY, int& innerW, int& innerH, float& borderSize);
 };
 
 } // namespace Ui
